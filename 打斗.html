@@ -1,0 +1,1141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>打斗特效 · 全自动对战</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{
+            background:#080810;
+            display:flex;
+            justify-content:center;
+            align-items:center;
+            min-height:100vh;
+            overflow:hidden;
+            font-family:'Segoe UI',sans-serif;
+        }
+        canvas{
+            border:1px solid #2a2a3a;
+            box-shadow:0 0 60px #40307080;
+            border-radius:12px;
+        }
+        .info{
+            position:fixed;
+            bottom:20px;
+            left:50%;
+            transform:translateX(-50%);
+            color:#8899bb;
+            font-size:14px;
+            background:#0a0a1aee;
+            padding:10px 24px;
+            border-radius:12px;
+            border:1px solid #2a2a4a;
+            text-align:center;
+            user-select:none;
+            backdrop-filter:blur(8px);
+            z-index:10;
+        }
+        .info span{
+            color:#88ddff;
+        }
+        @media(max-width:700px){
+            .info{font-size:12px;padding:6px 16px;bottom:10px;}
+        }
+    </style>
+</head>
+<body>
+<canvas id="fightCanvas" width="960" height="540"></canvas>
+<div class="info">
+    ⚔️ <span>全自动AI对战</span> · 双方自动战斗 · 无需操作
+</div>
+<script>
+const canvas = document.getElementById('fightCanvas');
+const ctx = canvas.getContext('2d');
+
+// ----- 粒子系统 -----
+class Particle{
+    constructor(x,y,color,spdX,spdY,life,size,type='circle'){
+        this.x=x; this.y=y; this.color=color;
+        this.spdX=spdX; this.spdY=spdY;
+        this.life=life; this.maxLife=life; this.size=size;
+        this.type=type;
+        this.rot=Math.random()*6.28;
+        this.rotSpd=(Math.random()-0.5)*0.2;
+    }
+    update(){
+        this.x+=this.spdX; this.y+=this.spdY;
+        this.spdX*=0.97; this.spdY*=0.97;
+        this.life--;
+        this.rot+=this.rotSpd;
+        if(this.type==='smoke') this.size*=1.01;
+    }
+    draw(){
+        let alpha=this.life/this.maxLife;
+        ctx.globalAlpha=alpha*0.9;
+        ctx.save();
+        ctx.translate(this.x,this.y);
+        ctx.rotate(this.rot);
+        ctx.fillStyle=this.color;
+        ctx.strokeStyle=this.color;
+        ctx.lineWidth=1.5;
+        if(this.type==='circle'){
+            ctx.beginPath();
+            ctx.arc(0,0,this.size*alpha,0,Math.PI*2);
+            ctx.fill();
+        } else if(this.type==='spark'){
+            let len=this.size*2.2*alpha;
+            ctx.beginPath();
+            ctx.moveTo(-len,0);
+            ctx.lineTo(len,0);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(0,0,this.size*0.5*alpha,0,Math.PI*2);
+            ctx.fill();
+        } else if(this.type==='smoke'){
+            ctx.globalAlpha=alpha*0.4;
+            ctx.beginPath();
+            ctx.arc(0,0,this.size*alpha*1.6,0,Math.PI*2);
+            ctx.fill();
+        } else if(this.type==='star'){
+            ctx.globalAlpha=alpha;
+            ctx.fillStyle=this.color;
+            for(let i=0;i<5;i++){
+                let a=(i/5)*Math.PI*2 - Math.PI/2;
+                let r=this.size*alpha*(i%2===0?1:0.5);
+                ctx.fillRect(Math.cos(a)*r-1, Math.sin(a)*r-1, 3, 3);
+            }
+        } else if(this.type==='trail'){
+            ctx.globalAlpha=alpha*0.3;
+            ctx.fillStyle=this.color;
+            ctx.fillRect(-this.size/2, -this.size/2, this.size, this.size);
+        } else if(this.type==='kickwave'){
+            ctx.globalAlpha=alpha*0.5;
+            ctx.strokeStyle=this.color;
+            ctx.lineWidth=3;
+            ctx.beginPath();
+            ctx.arc(0,0,this.size*alpha*2,0,Math.PI*2);
+            ctx.stroke();
+        } else if(this.type==='shield'){
+            ctx.globalAlpha=alpha*0.4;
+            ctx.strokeStyle=this.color;
+            ctx.lineWidth=3;
+            ctx.beginPath();
+            ctx.arc(0,0,this.size*alpha*1.5,0,Math.PI*2);
+            ctx.stroke();
+            ctx.globalAlpha=alpha*0.2;
+            ctx.fillStyle=this.color;
+            ctx.beginPath();
+            ctx.arc(0,0,this.size*alpha*1.2,0,Math.PI*2);
+            ctx.fill();
+        }
+        ctx.restore();
+        ctx.globalAlpha=1;
+    }
+}
+
+let particles=[];
+
+function spawnBurst(x,y,color,count,type='circle'){
+    for(let i=0;i<count;i++){
+        let angle=Math.random()*Math.PI*2;
+        let speed=1.2+Math.random()*5.5;
+        let life=20+Math.random()*30;
+        let size=2+Math.random()*5;
+        let p=new Particle(
+            x+(Math.random()-0.5)*12,
+            y+(Math.random()-0.5)*12,
+            color,
+            Math.cos(angle)*speed,
+            Math.sin(angle)*speed-0.5,
+            life,size,type
+        );
+        if(type==='spark'){
+            p.size=1.5+Math.random()*3;
+            p.color='#fffbe6';
+        } else if(type==='smoke'){
+            p.size=8+Math.random()*16;
+            p.color='#a0b0c0';
+        } else if(type==='star'){
+            p.size=3+Math.random()*6;
+            p.color=color;
+        } else if(type==='trail'){
+            p.size=4+Math.random()*8;
+            p.color=color;
+        } else if(type==='kickwave'){
+            p.size=8+Math.random()*12;
+            p.color=color;
+        } else if(type==='shield'){
+            p.size=15+Math.random()*20;
+            p.color=color;
+            p.life=10+Math.random()*10;
+        }
+        particles.push(p);
+    }
+}
+
+function spawnRing(x,y,color){
+    for(let i=0;i<24;i++){
+        let angle=(i/24)*Math.PI*2;
+        let speed=3.5+Math.random()*2;
+        let p=new Particle(
+            x,y,color,
+            Math.cos(angle)*speed,
+            Math.sin(angle)*speed,
+            18+Math.random()*12,
+            3+Math.random()*4,'spark'
+        );
+        p.color=color;
+        particles.push(p);
+    }
+}
+
+function drawSlash(x1,y1,x2,y2,color,width,alpha=1){
+    ctx.save();
+    ctx.globalAlpha=alpha;
+    ctx.lineCap='round';
+    ctx.strokeStyle=color;
+    ctx.lineWidth=width;
+    ctx.shadowColor=color;
+    ctx.shadowBlur=18;
+    ctx.beginPath();
+    ctx.moveTo(x1,y1);
+    ctx.lineTo(x2,y2);
+    ctx.stroke();
+    ctx.restore();
+}
+
+// ----- 武器类型 -----
+const WEAPONS = [
+    {name:'拳', color:'#ffdd77', length:16, width:8, dmg:8, range:125, slashColor:'#ffcc44'},
+    {name:'剑', color:'#88ddff', length:32, width:4, dmg:13, range:145, slashColor:'#66ddff'},
+    {name:'斧', color:'#ff8866', length:28, width:10, dmg:16, range:135, slashColor:'#ff6633'},
+    {name:'锤', color:'#cc88ff', length:24, width:12, dmg:19, range:130, slashColor:'#aa66ff'},
+    {name:'爪', color:'#ffcc88', length:20, width:6, dmg:11, range:140, slashColor:'#ffaa44'},
+];
+
+// ----- 招式类型 -----
+const ATTACK_STYLES = [
+    {name:'直拳', type:'punch', angle:0, height:0},
+    {name:'上勾拳', type:'punch', angle:-0.8, height:-20},
+    {name:'下劈', type:'punch', angle:0.6, height:10},
+    {name:'横扫', type:'punch', angle:0.3, height:0},
+    {name:'突刺', type:'punch', angle:0, height:-5},
+    {name:'飞踢', type:'kick', angle:-0.5, height:-15},
+    {name:'回旋踢', type:'kick', angle:0.8, height:-5},
+    {name:'膝撞', type:'kick', angle:-0.3, height:-25},
+    {name:'下段踢', type:'kick', angle:0.2, height:15},
+    {name:'飞膝', type:'kick', angle:-0.6, height:-30},
+];
+
+// ----- 骂人台词 -----
+const INSULTS = [
+    '你完了！', '看招！', '废物！', '就这？', '太慢了！', '再来啊！',
+    '找死！', '哼！', '弱爆了！', '你不行！', '滚吧！', '垃圾！',
+    '吃我一招！', '别跑！', '受死吧！', '你太菜了！', '呵呵！', '就这点本事？',
+    '我打！', '哈！', '嘿！', '吃拳！', '踢死你！', '揍扁你！',
+    '闪开！', '看拳！', '看腿！', '中！', '打！', '哼！',
+    'You suck!', 'Too slow!', 'Get rekt!', 'LOL', 'EZ', 'Noob!',
+    'Come on!', 'Pathetic!', 'Is that all?', 'Weak!', 'Trash!', 'Bye!',
+];
+
+// ----- 人物数据 -----
+const MAX_HP=100;
+const BAR_WIDTH=70;
+const GROUND_Y=440;
+
+function createPlayer(x, color){
+    return {
+        x:x, y:300,
+        vx:0, vy:0,
+        hp:MAX_HP,
+        color:color,
+        facing: x < 480 ? 1 : -1,
+        animTimer:0,
+        state:'idle',
+        combo:0,
+        comboDelay:0,
+        attackPhase:0,
+        animFrame:0,
+        animTotal:0,
+        actionTimer:0,
+        deadTimer:0,
+        opacity:1,
+        attackCooldown:0,
+        weaponIdx: Math.floor(Math.random() * WEAPONS.length),
+        weaponTimer:0,
+        attackStyleIdx: 0,
+        jumpY:0,
+        jumpVy:0,
+        isJumping:false,
+        comboCount:0,
+        lastAttackTime:0,
+        dialogText: '',
+        dialogTimer: 0,
+        dialogDuration: 80,
+        isBlocking: false,
+        blockTimer: 0,
+        isDodging: false,
+        dodgeTimer: 0,
+        dodgeCooldown: 0,
+        invincible: 0,
+        hasHitThisAttack: false,
+        // AI状态
+        aiState: 'chase', // chase, attack, retreat, block, dodge
+        aiTimer: 0
+    };
+}
+
+const playerA = createPlayer(230, '#44aaff');
+const playerB = createPlayer(730, '#ff5566');
+
+let fightTimer=0;
+let globalShake=0;
+
+// ----- 对话系统 -----
+function saySomething(entity){
+    if(entity.dialogTimer > 0) return;
+    let msgs = INSULTS;
+    if(entity.state === 'attack'){
+        msgs = ['看招！', '哈！', '打！', '吃我一拳！', '中！', '呀！', '喝！', '去死！', '我打！', '吃腿！'];
+    } else if(entity.state === 'hurt'){
+        msgs = ['啊！', '疼！', '可恶！', '呸！', '啧！', '哼！', '切！', '居然...', '你等着！', '过分！'];
+    } else if(entity.isBlocking){
+        msgs = ['挡！', '哼！', '来啊！', '就这？', '太轻了！', '呵呵！', '不够力！', '软绵绵！'];
+    } else if(entity.isDodging){
+        msgs = ['闪！', '躲！', '你打不着！', '哈哈！', '太慢了！', '差一点！'];
+    }
+    entity.dialogText = msgs[Math.floor(Math.random() * msgs.length)];
+    entity.dialogTimer = entity.dialogDuration;
+    spawnBurst(entity.x, entity.y - 100, '#ffdd88', 3, 'spark');
+}
+
+function drawDialog(entity){
+    if(entity.dialogTimer <= 0 || entity.state === 'dead') return;
+    if(entity.opacity < 0.3) return;
+    
+    let alpha = Math.min(1, entity.dialogTimer / 20);
+    let x = entity.x;
+    let y = entity.y + entity.jumpY - 100 - Math.max(0, (entity.dialogDuration - entity.dialogTimer) * 0.3);
+    let isA = entity.color === '#44aaff';
+    
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    
+    let text = entity.dialogText;
+    ctx.font = 'bold 18px "Microsoft YaHei", "PingFang SC", sans-serif';
+    let metrics = ctx.measureText(text);
+    let textWidth = metrics.width;
+    let padding = 14;
+    let boxWidth = Math.max(textWidth + padding * 2, 50);
+    let boxHeight = 44;
+    let radius = 12;
+    
+    ctx.shadowColor = 'rgba(0,0,0,0.6)';
+    ctx.shadowBlur = 20;
+    ctx.shadowOffsetY = 4;
+    
+    let gradient = ctx.createLinearGradient(x - boxWidth/2, y, x - boxWidth/2, y + boxHeight);
+    if(isA){
+        gradient.addColorStop(0, '#2a4a7a');
+        gradient.addColorStop(1, '#1a2a5a');
+    } else {
+        gradient.addColorStop(0, '#7a2a3a');
+        gradient.addColorStop(1, '#5a1a2a');
+    }
+    ctx.fillStyle = gradient;
+    ctx.shadowColor = isA ? 'rgba(68,170,255,0.4)' : 'rgba(255,68,85,0.4)';
+    ctx.shadowBlur = 25;
+    
+    ctx.beginPath();
+    ctx.moveTo(x - boxWidth/2 + radius, y);
+    ctx.lineTo(x + boxWidth/2 - radius, y);
+    ctx.quadraticCurveTo(x + boxWidth/2, y, x + boxWidth/2, y + radius);
+    ctx.lineTo(x + boxWidth/2, y + boxHeight - radius);
+    ctx.quadraticCurveTo(x + boxWidth/2, y + boxHeight, x + boxWidth/2 - radius, y + boxHeight);
+    ctx.lineTo(x - boxWidth/2 + radius, y + boxHeight);
+    ctx.quadraticCurveTo(x - boxWidth/2, y + boxHeight, x - boxWidth/2, y + boxHeight - radius);
+    ctx.lineTo(x - boxWidth/2, y + radius);
+    ctx.quadraticCurveTo(x - boxWidth/2, y, x - boxWidth/2 + radius, y);
+    ctx.closePath();
+    ctx.fill();
+    
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = isA ? '#88ddff' : '#ff8888';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    
+    ctx.beginPath();
+    ctx.moveTo(x - 6, y + boxHeight);
+    ctx.lineTo(x, y + boxHeight + 12);
+    ctx.lineTo(x + 6, y + boxHeight);
+    ctx.fillStyle = gradient;
+    ctx.fill();
+    ctx.strokeStyle = isA ? '#88ddff' : '#ff8888';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 18px "Microsoft YaHei", "PingFang SC", sans-serif';
+    ctx.fillText(text, x, y + boxHeight/2);
+    
+    ctx.font = '20px sans-serif';
+    let emotionIcon = '😡';
+    if(entity.state === 'hurt') emotionIcon = '😫';
+    else if(entity.state === 'attack') emotionIcon = '😤';
+    else if(entity.isBlocking) emotionIcon = '😏';
+    else if(entity.isJumping) emotionIcon = '😲';
+    else if(entity.isDodging) emotionIcon = '💨';
+    ctx.fillText(emotionIcon, x + boxWidth/2 + 8, y + 12);
+    
+    ctx.restore();
+}
+
+function switchWeapon(p){
+    let newIdx = Math.floor(Math.random() * WEAPONS.length);
+    p.weaponIdx = newIdx;
+    p.weaponTimer = 0;
+    spawnBurst(p.x, p.y-40, '#ffffff', 15, 'spark');
+    spawnRing(p.x, p.y-40, WEAPONS[newIdx].color);
+}
+
+function chooseAttackStyle(p){
+    let isKick = Math.random() < 0.4;
+    let startIdx = isKick ? 5 : 0;
+    let endIdx = isKick ? ATTACK_STYLES.length : 5;
+    p.attackStyleIdx = startIdx + Math.floor(Math.random() * (endIdx - startIdx));
+    if(p.isJumping && Math.random() < 0.6){
+        p.attackStyleIdx = 5 + Math.floor(Math.random() * 5);
+    }
+}
+
+function doJump(p){
+    if(!p.isJumping && p.state !== 'dead' && p.state !== 'hurt'){
+        p.isJumping = true;
+        p.jumpVy = -8;
+        p.jumpY = 0;
+        spawnBurst(p.x, p.y+10, '#ffffff', 8, 'circle');
+    }
+}
+
+function startBlock(p){
+    if(p.state === 'dead' || p.isDodging) return;
+    p.isBlocking = true;
+    p.blockTimer = 25;
+    spawnBurst(p.x + p.facing*20, p.y-40, '#88ddff', 5, 'shield');
+}
+
+function startDodge(p){
+    if(p.state === 'dead' || p.dodgeCooldown > 0 || p.isBlocking) return;
+    p.isDodging = true;
+    p.dodgeTimer = 18;
+    p.dodgeCooldown = 30;
+    p.invincible = 22;
+    let dir = p.facing * -1;
+    if(Math.abs(p.vx) > 0.5 && p.vx * p.facing > 0){
+        dir = p.facing;
+    }
+    p.vx = dir * 10;
+    spawnBurst(p.x - p.facing*10, p.y-20, '#88ddff', 12, 'trail');
+    spawnRing(p.x, p.y-20, '#88ddff');
+}
+
+// ----- 绘图函数 -----
+function drawChar(p){
+    if(p.opacity <= 0) return;
+    
+    ctx.save();
+    ctx.globalAlpha = p.opacity;
+    ctx.translate(p.x, p.y + p.jumpY);
+    ctx.scale(p.facing,1);
+    const col=p.color;
+    const weapon = WEAPONS[p.weaponIdx];
+    const style = ATTACK_STYLES[p.attackStyleIdx] || ATTACK_STYLES[0];
+    const isKick = style.type === 'kick';
+
+    if(p.state==='dead'){
+        let progress = p.deadTimer / 30;
+        if(progress > 1) progress = 1;
+        let angle = progress * 1.5;
+        let yOffset = progress * 60;
+        ctx.rotate(angle);
+        ctx.translate(0, yOffset);
+        ctx.fillStyle = '#667788';
+        ctx.shadowBlur = 0;
+        ctx.fillRect(-20,-12,40,24);
+        ctx.beginPath();
+        ctx.arc(-20,-6,10,0,Math.PI*2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(20,-6,10,0,Math.PI*2);
+        ctx.fill();
+        ctx.fillRect(-16,8,10,18);
+        ctx.fillRect(6,8,10,18);
+        ctx.fillRect(-28,-8,12,6);
+        ctx.fillRect(16,-8,12,6);
+        ctx.restore();
+        return;
+    }
+
+    if(p.isDodging){
+        ctx.globalAlpha = 0.35 * p.opacity;
+    }
+
+    if(p.state==='hurt' && p.animFrame > p.animTotal*0.5){
+        ctx.fillStyle='#ffffff';
+    } else {
+        ctx.fillStyle=col;
+    }
+
+    ctx.shadowColor=col;
+    ctx.shadowBlur=6;
+    ctx.fillRect(-16,-54,32,48);
+    ctx.beginPath();
+    ctx.arc(0,-72,16,0,Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle='#ffffff30';
+    ctx.fillRect(-10,-40,20,6);
+    ctx.fillStyle=col;
+
+    ctx.shadowBlur=0;
+    ctx.fillStyle=col;
+    let frame = p.animFrame;
+    let total = p.animTotal || 20;
+    let progress = total>0 ? frame/total : 0;
+
+    // ---- 腿 ----
+    if(p.state==='attack' && isKick){
+        let kickProgress = progress;
+        let legExtend = Math.sin(kickProgress * Math.PI) * 25;
+        ctx.fillRect(-12, -6 + Math.abs(kickProgress-0.5)*4, 10, 28);
+        ctx.save();
+        ctx.translate(8, -4);
+        ctx.rotate(Math.sin(kickProgress * Math.PI) * 0.8 + 0.3);
+        ctx.fillStyle = col;
+        ctx.fillRect(0, -4, legExtend + 12, 10);
+        if(kickProgress > 0.3 && kickProgress < 0.8){
+            let footX = legExtend + 12;
+            ctx.fillStyle = '#ffee88';
+            ctx.shadowColor = '#ffdd44';
+            ctx.shadowBlur = 20;
+            ctx.beginPath();
+            ctx.arc(footX, 0, 6, 0, Math.PI*2);
+            ctx.fill();
+            if(kickProgress > 0.4 && kickProgress < 0.7){
+                spawnBurst(p.x + p.facing*(footX+10), p.y + p.jumpY, '#ffdd44', 5, 'kickwave');
+                drawSlash(p.x + p.facing*5, p.y + p.jumpY - 10, 
+                         p.x + p.facing*(footX+20), p.y + p.jumpY + 10, '#ffcc44', 8, 0.5);
+            }
+        }
+        ctx.restore();
+        ctx.fillRect(-16, -6, 10, 26);
+    } else if(p.state==='attack'){
+        let legOffset = Math.sin(progress * Math.PI * 2) * 6;
+        ctx.fillRect(-14 + legOffset*0.3, -6 + Math.abs(legOffset)*0.4, 10, 32);
+        ctx.fillRect(4 - legOffset*0.3, -6 - Math.abs(legOffset)*0.4, 10, 38);
+        ctx.fillStyle='#ffffff50';
+        ctx.fillRect(-12, -4, 6, 8);
+        ctx.fillRect(6, -4, 6, 8);
+    } else if(p.state==='hurt'){
+        let tilt = Math.sin(progress * Math.PI) * 4;
+        ctx.fillRect(-10 + tilt*0.2, -8 + Math.abs(tilt)*0.3, 10, 26);
+        ctx.fillRect(0 - tilt*0.2, -8 + Math.abs(tilt)*0.3, 10, 26);
+    } else if(p.isDodging || p.state==='dash'){
+        let step = Math.sin(progress * Math.PI * 4) * 5;
+        ctx.fillRect(-16 + step, -8, 10, 28);
+        ctx.fillRect(6 - step, -8, 10, 28);
+        if(p.isDodging){
+            for(let i=1; i<=5; i++){
+                ctx.globalAlpha = 0.06;
+                ctx.fillStyle = col;
+                ctx.fillRect(-16 + step - i*8, -8, 10, 28);
+                ctx.fillRect(6 - step - i*8, -8, 10, 28);
+            }
+            ctx.globalAlpha = 1;
+        }
+    } else if(p.isBlocking){
+        ctx.fillRect(-12,-6,10,28);
+        ctx.fillRect(2,-6,10,28);
+        ctx.fillRect(12,-44,24,12);
+        ctx.fillRect(20,-50,10,14);
+        ctx.strokeStyle = '#88ddff';
+        ctx.lineWidth = 3;
+        ctx.shadowColor = '#88ddff';
+        ctx.shadowBlur = 30;
+        ctx.beginPath();
+        ctx.arc(0,-36,30,0,Math.PI*2);
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#88ddff20';
+        ctx.beginPath();
+        ctx.arc(0,-36,26,0,Math.PI*2);
+        ctx.fill();
+    } else if(p.isJumping){
+        ctx.fillRect(-14, -8, 10, 28);
+        ctx.fillRect(4, -8, 10, 28);
+    } else {
+        ctx.fillRect(-12,-8,10,30);
+        ctx.fillRect(2,-8,10,30);
+        ctx.fillStyle='#ffffff30';
+        ctx.fillRect(-10,-4,6,10);
+        ctx.fillRect(4,-4,6,10);
+    }
+
+    // ---- 手臂 ----
+    ctx.fillStyle=col;
+    ctx.shadowBlur=0;
+    if(p.state==='attack' && !isKick){
+        let phase = progress;
+        if(phase < 0.15){
+            ctx.fillRect(12 - phase*20, -46 - phase*8, 16, 8);
+            ctx.save();
+            ctx.translate(28 - phase*15, -50 - phase*6);
+            ctx.rotate(-phase * 1.5);
+            ctx.fillStyle = weapon.color;
+            ctx.shadowColor = weapon.color;
+            ctx.shadowBlur = 10;
+            ctx.fillRect(0, -weapon.width/2, weapon.length, weapon.width);
+            ctx.restore();
+        } else {
+            let punch = (phase - 0.15) / 0.85;
+            if(punch > 1) punch = 1;
+            ctx.fillRect(14 + punch*28, -46 - punch*4, 16, 8);
+            ctx.save();
+            let wx = 30 + punch*35;
+            let wy = -48 - punch*3;
+            ctx.translate(wx, wy);
+            ctx.rotate(punch * 1.8 - 0.6);
+            ctx.fillStyle = weapon.color;
+            ctx.shadowColor = weapon.color;
+            ctx.shadowBlur = 15;
+            ctx.fillRect(0, -weapon.width/2, weapon.length, weapon.width);
+            if(punch > 0.25 && punch < 0.85){
+                spawnBurst(wx + weapon.length, wy, weapon.slashColor, 5, 'spark');
+                drawSlash(wx - 10, wy - 10, wx + 40, wy + 10, weapon.slashColor, 7, 0.6);
+            }
+            ctx.restore();
+            ctx.fillRect(-28,-38,14,8);
+        }
+    } else if(p.state==='attack' && isKick){
+        ctx.fillRect(-28,-38,14,8);
+        ctx.fillRect(14,-40,14,7);
+        ctx.fillStyle = weapon.color;
+        ctx.shadowColor = weapon.color;
+        ctx.shadowBlur = 8;
+        ctx.fillRect(20,-46,10,8);
+    } else if(p.state==='hurt'){
+        let tilt = Math.sin(progress * Math.PI) * 8;
+        ctx.fillRect(14 - tilt*0.3, -40 + tilt*0.2, 12, 7);
+        ctx.fillRect(-24 + tilt*0.3, -40 - tilt*0.2, 12, 7);
+        ctx.fillRect(12 - tilt*0.2, -48 + tilt*0.3, 8, 10);
+    } else if(p.isBlocking){
+        // 已在上面绘制
+    } else if(p.isDodging || p.state==='dash'){
+        ctx.fillRect(16,-40,14,7);
+        ctx.fillRect(-20,-40,14,7);
+        ctx.save();
+        ctx.translate(30, -44);
+        ctx.rotate(0.2);
+        ctx.fillStyle = weapon.color;
+        ctx.shadowColor = weapon.color;
+        ctx.shadowBlur = 10;
+        ctx.fillRect(0, -weapon.width/2, weapon.length, weapon.width);
+        ctx.restore();
+    } else if(p.isJumping){
+        ctx.fillRect(16,-40,14,7);
+        ctx.fillRect(-20,-40,14,7);
+        ctx.save();
+        ctx.translate(28, -50);
+        ctx.rotate(-0.5);
+        ctx.fillStyle = weapon.color;
+        ctx.shadowColor = weapon.color;
+        ctx.shadowBlur = 10;
+        ctx.fillRect(0, -weapon.width/2, weapon.length, weapon.width);
+        ctx.restore();
+    } else {
+        let swing = Math.sin(fightTimer * 0.05 + (p.color==='#44aaff'?0:2)) * 2;
+        ctx.fillRect(14 + swing, -40 + swing*0.3, 14, 7);
+        ctx.fillRect(-22 - swing, -40 - swing*0.3, 14, 7);
+        ctx.save();
+        ctx.translate(28 + swing, -42 + swing*0.2);
+        ctx.rotate(0.2 + Math.sin(fightTimer * 0.03 + (p.color==='#44aaff'?0:1)) * 0.1);
+        ctx.fillStyle = weapon.color;
+        ctx.shadowColor = weapon.color;
+        ctx.shadowBlur = 8;
+        ctx.fillRect(0, -weapon.width/2, weapon.length, weapon.width);
+        ctx.restore();
+    }
+
+    if(p.isBlocking){
+        ctx.fillStyle = '#88ddff';
+        ctx.font = '10px sans-serif';
+        ctx.fillText('🛡️', -8, -100);
+    }
+    if(p.isDodging){
+        ctx.fillStyle = '#88ddff';
+        ctx.font = '10px sans-serif';
+        ctx.fillText('💨', -8, -100);
+    }
+
+    ctx.fillStyle = '#ffffff80';
+    ctx.font = '8px monospace';
+    ctx.fillText((isKick?'🦶':'✊') + ' ' + weapon.name, -20, -90);
+
+    ctx.restore();
+}
+
+function respawnPlayer(p){
+    p.hp = MAX_HP;
+    p.state = 'idle';
+    p.deadTimer = 0;
+    p.opacity = 1;
+    p.vx = 0;
+    p.x = p.color === '#44aaff' ? 230 : 730;
+    p.y = 300;
+    p.facing = p.x < 480 ? 1 : -1;
+    p.animTimer = 0;
+    p.animFrame = 0;
+    p.actionTimer = 0;
+    p.isJumping = false;
+    p.jumpY = 0;
+    p.jumpVy = 0;
+    p.isBlocking = false;
+    p.isDodging = false;
+    p.dodgeCooldown = 0;
+    p.invincible = 0;
+    p.hasHitThisAttack = false;
+    p.aiState = 'chase';
+    p.aiTimer = 0;
+    p.dialogText = '复活！';
+    p.dialogTimer = 60;
+    switchWeapon(p);
+    spawnBurst(p.x, p.y-30, '#88ddff', 30, 'circle');
+    spawnRing(p.x, p.y-30, '#88ddff');
+}
+
+// ----- AI逻辑（双方全自动）-----
+function aiUpdate(entity, opponent){
+    if(entity.state === 'dead') return;
+    if(opponent.state === 'dead') {
+        // 对手死亡时等待
+        entity.vx *= 0.9;
+        return;
+    }
+    
+    const dist = opponent.x - entity.x;
+    const minDist = 85;
+    
+    // 武器切换
+    entity.weaponTimer = (entity.weaponTimer || 0) + 1;
+    if(entity.weaponTimer > 180 + Math.random() * 100){
+        switchWeapon(entity);
+        entity.weaponTimer = 0;
+    }
+    
+    // AI状态机
+    if(entity.state === 'idle' || entity.state === 'block'){
+        entity.aiTimer = (entity.aiTimer || 0) + 1;
+        entity.attackCooldown = Math.max(0, (entity.attackCooldown || 0) - 1);
+        
+        // 检测对手攻击
+        let opponentAttacking = opponent.state === 'attack' && opponent.animFrame > 3 && opponent.animFrame < 15;
+        
+        // 决策：格挡
+        if(opponentAttacking && Math.random() < 0.3 && !entity.isBlocking && !entity.isDodging){
+            startBlock(entity);
+            saySomething(entity);
+            return;
+        }
+        // 决策：闪避
+        if(opponentAttacking && Math.random() < 0.2 && entity.dodgeCooldown <= 0){
+            startDodge(entity);
+            saySomething(entity);
+            return;
+        }
+        
+        // 跳跃
+        if(!entity.isJumping && entity.aiTimer > 15 && Math.random() < 0.06 && Math.abs(dist) < 130){
+            doJump(entity);
+            entity.aiTimer = 0;
+        }
+        
+        // 移动策略
+        if(Math.abs(dist) > minDist + 15){
+            // 远离或靠近
+            let moveDir = dist > 0 ? 1 : -1;
+            // 如果离得太远就靠近，如果太近就后退调整
+            if(Math.abs(dist) > minDist + 50){
+                entity.vx = moveDir * 2.8;
+            } else {
+                entity.vx = moveDir * 1.5 + (Math.random()-0.5) * 0.5;
+            }
+            // 如果处于防守状态，稍微后退
+            if(entity.isBlocking){
+                entity.vx = -moveDir * 1.0;
+            }
+        } else {
+            entity.vx = 0;
+            // 攻击！
+            if(entity.attackCooldown <= 0 && !entity.isBlocking && !entity.isDodging){
+                // 随机决定是否攻击
+                if(Math.random() < 0.45){
+                    entity.state = 'attack';
+                    entity.animTimer = 22;
+                    entity.animFrame = 0;
+                    entity.animTotal = 22;
+                    entity.attackPhase = 0;
+                    entity.attackCooldown = 10 + Math.floor(Math.random() * 8);
+                    chooseAttackStyle(entity);
+                    entity.comboCount = (entity.comboCount || 0) + 1;
+                    entity.hasHitThisAttack = false;
+                    entity.aiTimer = 0;
+                    saySomething(entity);
+                    if(Math.random() < 0.3) entity.combo = 2;
+                } else if(Math.random() < 0.08 && !entity.isBlocking){
+                    // 偶尔主动格挡
+                    startBlock(entity);
+                }
+            }
+        }
+        
+        // 冲刺接近
+        if(entity.aiTimer > 20 && Math.random() < 0.1 && Math.abs(dist) > 60 && !entity.isJumping && !entity.isDodging){
+            let dir = dist > 0 ? 1 : -1;
+            entity.state = 'dash';
+            entity.animTimer = 10;
+            entity.animFrame = 0;
+            entity.animTotal = 10;
+            entity.vx = dir * 8.0;
+            entity.aiTimer = 0;
+            saySomething(entity);
+        }
+        
+        // 随机垃圾话
+        if(entity.aiTimer % 35 === 0 && Math.random() < 0.08){
+            saySomething(entity);
+        }
+    }
+}
+
+// ----- 战斗逻辑 -----
+function logic(){
+    fightTimer++;
+    const dist = playerB.x - playerA.x;
+
+    // 更新对话框
+    if(playerA.dialogTimer > 0) playerA.dialogTimer--;
+    if(playerB.dialogTimer > 0) playerB.dialogTimer--;
+    
+    // 更新格挡和闪避状态
+    [playerA, playerB].forEach(p => {
+        if(p.isBlocking){
+            p.blockTimer--;
+            if(p.blockTimer <= 0) p.isBlocking = false;
+        }
+        if(p.isDodging){
+            p.dodgeTimer--;
+            if(p.dodgeTimer <= 0) p.isDodging = false;
+        }
+        if(p.dodgeCooldown > 0) p.dodgeCooldown--;
+        if(p.invincible > 0) p.invincible--;
+        if(p.state !== 'attack') p.hasHitThisAttack = false;
+    });
+
+    // 死亡处理
+    function handleDeath(p){
+        if(p.state === 'dead'){
+            p.deadTimer++;
+            p.opacity = 1 - (p.deadTimer / 90);
+            if(p.opacity < 0) p.opacity = 0;
+            if(p.deadTimer % 2 === 0){
+                spawnBurst(p.x + (Math.random()-0.5)*40, p.y-20 + (Math.random()-0.5)*30, '#8899aa', 2, 'smoke');
+            }
+            if(p.deadTimer > 90){
+                respawnPlayer(p);
+            }
+            return true;
+        }
+        return false;
+    }
+    handleDeath(playerA);
+    handleDeath(playerB);
+
+    if(playerA.state === 'dead' || playerB.state === 'dead'){
+        for(let i=particles.length-1;i>=0;i--){
+            particles[i].update();
+            if(particles[i].life<=0) particles.splice(i,1);
+        }
+        if(globalShake>0) globalShake*=0.85;
+        if(globalShake<0.1) globalShake=0;
+        return;
+    }
+
+    // 双方AI更新
+    aiUpdate(playerA, playerB);
+    aiUpdate(playerB, playerA);
+
+    // 跳跃物理
+    function updateJump(p){
+        if(p.isJumping){
+            p.jumpVy += 0.5;
+            p.jumpY += p.jumpVy;
+            if(p.jumpY > 0){
+                p.jumpY = 0;
+                p.isJumping = false;
+                p.jumpVy = 0;
+                spawnBurst(p.x, p.y+10, '#ffffff', 6, 'circle');
+            }
+        }
+    }
+    updateJump(playerA);
+    updateJump(playerB);
+
+    // ----- 攻击判定 -----
+    function checkAttack(attacker, defender){
+        if(attacker.state !== 'attack') return;
+        if(attacker.hasHitThisAttack) return;
+        if(attacker.animFrame < 5 || attacker.animFrame > 17) return;
+        
+        let weapon = WEAPONS[attacker.weaponIdx];
+        let style = ATTACK_STYLES[attacker.attackStyleIdx];
+        let isKick = style.type === 'kick';
+        let hitDist = Math.abs(attacker.x - defender.x);
+        let threshold = isKick ? 140 : 130;
+        threshold += (attacker.isJumping ? 25 : 0);
+        
+        if(hitDist < threshold && defender.state !== 'dead'){
+            attacker.hasHitThisAttack = true;
+            
+            // 格挡检查
+            if(defender.isBlocking){
+                spawnBurst(defender.x - defender.facing*20, defender.y-40, '#88ddff', 20, 'shield');
+                spawnRing(defender.x, defender.y-40, '#88ddff');
+                defender.vx = (attacker.x < defender.x ? 1 : -1) * 3.0;
+                let blockDmg = Math.floor(weapon.dmg * 0.1) + 1;
+                defender.hp = Math.max(0, defender.hp - blockDmg);
+                saySomething(defender);
+                attacker.vx = (attacker.x < defender.x ? -1 : 1) * 2.0;
+                if(defender.hp <= 0){
+                    defender.state = 'dead';
+                    defender.deadTimer = 0;
+                    defender.opacity = 1;
+                    defender.dialogText = '我输了...';
+                    defender.dialogTimer = 90;
+                    spawnBurst(defender.x, defender.y-30, '#ff4444', 50, 'spark');
+                    spawnRing(defender.x, defender.y-30, '#ff4444');
+                    globalShake = 20;
+                }
+                return;
+            }
+            
+            // 闪避检查
+            if(defender.invincible > 0 || defender.isDodging){
+                spawnBurst(defender.x - defender.facing*10, defender.y-20, '#88ddff', 10, 'trail');
+                spawnRing(defender.x, defender.y-20, '#88ddff');
+                saySomething(defender);
+                return;
+            }
+            
+            // 伤害计算
+            let dmg = weapon.dmg + Math.floor(Math.random() * 5);
+            if(isKick) dmg += 3;
+            if(attacker.isJumping) dmg += 5;
+            if(attacker.combo > 1) dmg = Math.floor(dmg * 1.3);
+            
+            defender.hp = Math.max(0, defender.hp - dmg);
+            
+            if(isKick){
+                globalShake = Math.max(globalShake, 12);
+                spawnRing(defender.x, defender.y-30, '#ffdd44');
+                spawnBurst(defender.x - defender.facing*20, defender.y-20, '#ffdd44', 12, 'star');
+            } else if(attacker.weaponIdx === 3){
+                globalShake = Math.max(globalShake, 18);
+            } else {
+                globalShake = Math.max(globalShake, 8);
+            }
+            
+            saySomething(defender);
+            
+            if(defender.hp <= 0){
+                defender.state = 'dead';
+                defender.deadTimer = 0;
+                defender.opacity = 1;
+                defender.dialogText = '我输了...';
+                defender.dialogTimer = 90;
+                spawnBurst(defender.x, defender.y-30, '#ff4444', 50, 'spark');
+                spawnBurst(defender.x, defender.y-30, '#ffaa44', 40, 'circle');
+                spawnRing(defender.x, defender.y-30, '#ff4444');
+                globalShake = 25;
+            } else {
+                defender.state = 'hurt';
+                defender.animTimer = 16;
+                defender.animFrame = 0;
+                defender.animTotal = 16;
+                let impactX = defender.x - defender.facing * 15;
+                let impactY = defender.y - 40;
+                spawnBurst(impactX, impactY, '#ffeeaa', 30, 'spark');
+                spawnBurst(impactX, impactY, '#ffffff', 20, 'circle');
+                spawnRing(impactX, impactY, weapon.slashColor);
+                spawnBurst(impactX-10, impactY-10, '#cc8844', 12, 'smoke');
+                defender.vx = (attacker.x < defender.x ? 1 : -1) * 7.0;
+                if(attacker.combo > 1) attacker.comboDelay = 25;
+            }
+        }
+    }
+    
+    checkAttack(playerA, playerB);
+    checkAttack(playerB, playerA);
+
+    // 状态计时
+    function tickEntity(p){
+        if(p.animTimer > 0){
+            p.animTimer--;
+            p.animFrame++;
+            if(p.animFrame > p.animTotal) p.animFrame = p.animTotal;
+            if(p.animTimer <= 0 && p.state !== 'dead'){
+                p.state = 'idle';
+                p.attackPhase = 0;
+                p.combo = 0;
+                p.animFrame = 0;
+                p.animTotal = 0;
+                p.vx *= 0.3;
+                p.hasHitThisAttack = false;
+            }
+        } else if(p.state !== 'dead') {
+            p.animFrame = (p.animFrame || 0) + 0.5;
+            p.animTotal = 60;
+        }
+        if(p.comboDelay > 0) p.comboDelay--;
+        else if(p.combo > 1) p.combo = 0;
+        if(p.attackCooldown > 0) p.attackCooldown--;
+        if(p.state === 'idle' && p.aiTimer > 120) p.aiTimer = 60;
+        if(p.comboCount > 0 && fightTimer - p.lastAttackTime > 60){
+            p.comboCount = 0;
+        }
+    }
+    tickEntity(playerA);
+    tickEntity(playerB);
+
+    // 移动
+    if(playerA.state !== 'dead'){
+        playerA.x += playerA.vx;
+        if(!playerA.isDodging) playerA.vx *= 0.88;
+        else playerA.vx *= 0.92;
+        playerA.x = Math.max(50, Math.min(910, playerA.x));
+    }
+    if(playerB.state !== 'dead'){
+        playerB.x += playerB.vx;
+        if(!playerB.isDodging) playerB.vx *= 0.88;
+        else playerB.vx *= 0.92;
+        playerB.x = Math.max(50, Math.min(910, playerB.x));
+    }
+
+    // 面向
+    if(playerA.state !== 'dead' && playerB.state !== 'dead'){
+        if(playerA.x < playerB.x) { playerA.facing = 1; playerB.facing = -1; }
+        else { playerA.facing = -1; playerB.facing = 1; }
+    }
+
+    // 粒子更新
+    for(let i=particles.length-1;i>=0;i--){
+        particles[i].update();
+        if(particles[i].life<=0) particles.splice(i,1);
+    }
+
+    if(globalShake>0) globalShake*=0.85;
+    if(globalShake<0.1) globalShake=0;
+}
+
+// ----- 渲染 -----
+function render(){
+    ctx.save();
+    if(globalShake>0.5){
+        let shakeX=(Math.random()-0.5)*globalShake*1.8;
+        let shakeY=(Math.random()-0.5)*globalShake*1.8;
+        ctx.translate(shakeX,shakeY);
+    }
+
+    const grad=ctx.createLinearGradient(0,0,0,canvas.height);
+    grad.addColorStop(0,'#0a0a1a');
+    grad.addColorStop(0.6,'#14142a');
+    ctx.fillStyle=grad;
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    ctx.fillStyle='#1a1e2e';
+    ctx.fillRect(0,GROUND_Y,canvas.width,canvas.height-GROUND_Y);
+    ctx.fillStyle='#2a3040';
+    ctx.fillRect(0,GROUND_Y-2,canvas.width,4);
+    ctx.strokeStyle='#2f354a';
+    ctx.lineWidth=1;
+    for(let i=0;i<canvas.width;i+=40){
+        ctx.beginPath();
+        ctx.moveTo(i,GROUND_Y);
+        ctx.lineTo(i,canvas.height);
+        ctx.stroke();
+    }
+
+    particles.forEach(p=>p.draw());
+
+    drawChar(playerA);
+    drawChar(playerB);
+
+    drawDialog(playerA);
+    drawDialog(playerB);
+
+    function drawHealth(p){
+        if(p.state === 'dead' && p.opacity < 0.3) return;
+        let x=p.x-35, y=p.y-100 + (p.isJumping ? p.jumpY : 0);
+        ctx.globalAlpha = p.opacity;
+        ctx.fillStyle='#1a1a28';
+        ctx.fillRect(x,y,BAR_WIDTH+4,12);
+        ctx.fillStyle=p.color === '#44aaff' ? '#38d068' : '#e63946';
+        let w=(p.hp/MAX_HP)*BAR_WIDTH;
+        ctx.fillRect(x+2,y+2,Math.max(0,w),8);
+        ctx.strokeStyle='#6070a0';
+        ctx.lineWidth=1;
+        ctx.strokeRect(x,y,BAR_WIDTH+4,12);
+        ctx.fillStyle='#ddeeff';
+        ctx.font='bold 9px monospace';
+        ctx.fillText(Math.floor(p.hp),x+4,y+10);
+        if(p.isBlocking){
+            ctx.fillStyle='#88ddff';
+            ctx.font='8px sans-serif';
+            ctx.fillText('🛡️', x + BAR_WIDTH + 10, y + 10);
+        }
+        if(p.isDodging){
+            ctx.fillStyle='#88ddff';
+            ctx.font='8px sans-serif';
+            ctx.fillText('💨', x + BAR_WIDTH + 10, y + 10);
+        }
+        ctx.globalAlpha = 1;
+    }
+    drawHealth(playerA);
+    drawHealth(playerB);
+
+    // 状态信息
+    ctx.fillStyle='#b0c0e0';
+    ctx.font='bold 12px "Segoe UI",sans-serif';
+    let wA = WEAPONS[playerA.weaponIdx];
+    let wB = WEAPONS[playerB.weaponIdx];
+    ctx.fillText('🔵 ' + wA.name + '  ⚔️  ' + wB.name + ' 🔴', 20, 30);
+    ctx.font = '10px "Segoe UI",sans-serif';
+    ctx.fillStyle='#8899bb';
+    let styleA = ATTACK_STYLES[playerA.attackStyleIdx];
+    let styleB = ATTACK_STYLES[playerB.attackStyleIdx];
+    ctx.fillText((styleA.type==='kick'?'🦶':'✊')+' '+styleA.name+'  vs  '+(styleB.type==='kick'?'🦶':'✊')+' '+styleB.name, 20, 48);
+
+    ctx.restore();
+}
+
+function loop(){
+    logic();
+    render();
+    requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>

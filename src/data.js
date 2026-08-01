@@ -133,5 +133,104 @@ export const CHARACTERS = {
     story: '松山市第一大集团鹏展集团的董事长，世界五百强上市企业。为了请林逸出山，连家里的老爷子都出面了。',
     status: '大踏步向林逸走来，亲切地伸出右手。',
     secret: '他请林逸来的真正原因，牵扯到家里面老一辈人的一个约定……'
+  },
+  chumengyao: {
+    name: '楚梦瑶', char: '瑶', color: '#e87ab8', role: '校花大小姐',
+    job: '松山一中 · 高三五班', level: '凡人 · 傲娇大小姐', rankColor: '凡',
+    faction: '楚家 · 鹏展集团', weapon: '一瞪眼 + 撒娇大法',
+    skin: '#f8dcc4', hair: '#3a1a1a', shirt: '#e8b0d0', pants: '#4a3a5a',
+    stats: { 武力: 20, 颜值: 98, 傲娇: 95, 刀子嘴: 92, 豆腐心: 70 },
+    skills: ['瞪人', '撒娇大法', '口是心非', '间接接吻'],
+    story: '松山一中校花，鹏展集团董事长的掌上明珠。从小缺少母爱，刀子嘴豆腐心。',
+    status: '一边想赶林逸走，一边又忍不住偷偷看他。',
+    secret: '若干年后她会想：在林逸说"梦瑶不喜欢我"的那一刻，自己应该大声说"我喜欢你"的。'
+  },
+  chenyushu: {
+    name: '陈雨舒', char: '舒', color: '#5ad0c8', role: '楚梦瑶的闺蜜',
+    job: '松山一中 · 高三五班', level: '凡人 · 古灵精怪', rankColor: '凡',
+    faction: '陈家 · 军旅世家', weapon: '一张利嘴 + 一双好奇的眼睛',
+    skin: '#f8dcc4', hair: '#2a1a1a', shirt: '#d0e8b0', pants: '#5a4a3a',
+    stats: { 武力: 22, 颜值: 95, 古灵精怪: 96, 八卦: 94, 损人: 90 },
+    skills: ['传纸条', '打小报告', '看热闹不嫌事大', '出馊主意'],
+    story: '楚梦瑶的闺蜜，出身军旅世家，哥哥陈宇明是部队少校。爱看热闹，唯恐天下不乱。',
+    status: '给林逸起了个外号——"箭牌哥"。',
+    secret: '她的好奇心，常常让楚梦瑶陷入尴尬的境地。'
+  },
+  kangxiaobo: {
+    name: '康晓波', char: '康', color: '#8ac06a', role: '林逸的死党',
+    job: '松山一中 · 高三五班', level: '凡人 · 讲义气', rankColor: '凡',
+    faction: '松山一中', weapon: '一副金丝眼镜 + 一颗仗义的心',
+    skin: '#e8c8a8', hair: '#3a3a3a', shirt: '#8aa0c0', pants: '#4a4a5a', glasses: true,
+    stats: { 武力: 30, 成绩: 80, 义气: 92, 胆小: 60, 八卦: 75 },
+    skills: ['认老大', '食堂情报', '两肋插刀'],
+    story: '林逸的死党，为了朋友敢和钟品亮对着干。胆小但讲义气，关键时刻绝不退缩。',
+    status: '已经决定跟着林逸混了。',
+    secret: '暗恋平民校花唐韵，经常蹲守食堂就为了看她一眼。'
+  },
+  zhongpinliang: {
+    name: '钟品亮', char: '钟', color: '#b06a4a', role: '校园恶少',
+    job: '松山一中 · 高三五班', level: '凡人 · 欺软怕硬', rankColor: '凡',
+    faction: '钟家 · 凯蒂大酒店', weapon: '一张银行卡 + 一帮狗腿',
+    skin: '#e8c8a8', hair: '#2a2a2a', shirt: '#c0a06a', pants: '#4a3a2a',
+    stats: { 武力: 35, 家世: 80, 嚣张: 90, 欺软怕硬: 88, 记仇: 85 },
+    skills: ['狗腿召唤', '厕所埋伏', '天台约架', '尿裤子'],
+    story: '校园四大恶少之一，钟家凯蒂大酒店的少爷。追求楚梦瑶被拒，被林逸修理得狼狈不堪。',
+    status: '一心想请黑豹哥找回场子。',
+    secret: '被林逸拎出天台边缘那次，他尿了裤子。'
+  },
+  songlingshan: {
+    name: '宋凌珊', char: '宋', color: '#5a8ae8', role: '刑警队副队长',
+    job: '松山市刑警队 · 副队长', level: '凡人 · 特种兵出身', rankColor: '凡',
+    faction: '松山市公安局', weapon: '一对铁拳 + 一把手枪',
+    skin: '#f0ccac', hair: '#2a2a2a', shirt: '#4a6a8a', pants: '#2a3a4a',
+    stats: { 武力: 92, 枪法: 88, 破案: 55, 观察力: 50, 面子: 90 },
+    skills: ['搏击格斗', '枪械速射', '被挖苦', '脸红'],
+    story: '特种部队搏击教官转业，军衔少校。身手数一数二，但破案经验欠缺。',
+    status: '被林逸一句"走后门的"气得咬牙切齿。',
+    secret: '胸部发育太好，穿制服总会引来色迷迷的目光。'
+  },
+  guanxin: {
+    name: '关馨', char: '馨', color: '#e88ab0', role: '外科护士',
+    job: '松山第一医院 · 外科护士', level: '凡人 · 善良温柔', rankColor: '凡',
+    faction: '松山第一医院', weapon: '一支注射器 + 温柔的声音',
+    skin: '#f8dcc4', hair: '#4a2a2a', shirt: '#e8e8f0', pants: '#e8e8f0',
+    stats: { 武力: 15, 医术: 75, 温柔: 90, 害羞: 88, 感恩: 95 },
+    skills: ['换药', '包扎', '脸红', '救命恩人'],
+    story: '医院股东的千金，却想靠自己努力赚钱。银行劫案时被林逸用身体挡了一枪。',
+    status: '一心想报答林逸的救命之恩。',
+    secret: '换药时不小心碰到不该碰的地方，脸红了一整天。'
+  },
+  wangzhifeng: {
+    name: '王智峰', char: '王', color: '#8a8a9a', role: '教务主任',
+    job: '松山一中 · 教务主任', level: '凡人 · 头顶带把柄', rankColor: '凡',
+    faction: '松山一中', weapon: '一支签字笔 + 一段把柄',
+    skin: '#e8c8a8', hair: '#8a8a8a', shirt: '#6a6a7a', pants: '#4a4a5a',
+    stats: { 武力: 20, 权力: 70, 把柄: 100, 心虚: 90, 圆滑: 85 },
+    skills: ['批准请假', '遮遮掩掩', '被拿捏'],
+    story: '松山一中的教务主任，一大早在办公室做羞羞的事情时被林逸撞见，从此把柄在人家手里。',
+    status: '对林逸格外客气——"林同学，以后遇到麻烦随时来找我！"',
+    secret: '办公室里的情人，是他最大的软肋。'
+  },
+  tutou: {
+    name: '秃头', char: '秃', color: '#6a6a7a', role: '银行劫匪',
+    job: '劫匪 · 亡命徒', level: '凡人 · 欺软怕硬', rankColor: '凡',
+    faction: '呲花哥的手下', weapon: '一把手枪 + 一嘴黄牙',
+    skin: '#e8c8a8', hair: '#8a8a8a', shirt: '#3a3a3a', pants: '#2a2a2a',
+    stats: { 武力: 40, 枪法: 45, 智商: 30, 嚣张: 85, 怕死: 95 },
+    skills: ['抢银行', '挑人质', '翻花绳败北'],
+    story: '呲花哥派来绑架楚梦瑶的劫匪头目，抢银行只是幌子。被林逸用翻花绳解绳子的绝活反制。',
+    status: '被林逸用枪顶着太阳穴，欲哭无泪。',
+    secret: '他接任务是为了钱，可没想到把命都差点搭进去。'
+  },
+  zouruoming: {
+    name: '邹若明', char: '邹', color: '#9a5a5a', role: '校园恶少（高二）',
+    job: '松山一中 · 高四', level: '凡人 · 装逼王', rankColor: '凡',
+    faction: '松山一中', weapon: '一颗篮球 + 一群走狗',
+    skin: '#e8c8a8', hair: '#2a2a2a', shirt: '#5a5a6a', pants: '#3a3a4a',
+    stats: { 武力: 40, 嚣张: 92, 装逼: 95, 抗揍: 30 },
+    skills: ['让人捡球', '放狠话', '被篮球拍晕'],
+    story: '校园四大恶少之一，留级生。让林逸捡球，被一颗篮球拍得手腕脱臼、鼻血横飞。',
+    status: '躺在校医院里，还不知道发生了什么。',
+    secret: '他这辈子最后悔的事，就是让林逸帮他捡球。'
   }
 };

@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>枪战特效 · 流畅射击</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{
+            background:#080810;
+            display:flex;
+            justify-content:center;
+            align-items:center;
+            min-height:100vh;
+            overflow:hidden;
+            font-family:'Segoe UI',sans-serif;
+        }
+        canvas{
+            border:1px solid #2a2a3a;
+            box-shadow:0 0 60px #40307080;
+            border-radius:12px;
+        }
+        .info{
+            position:fixed;
+            bottom:20px;
+            left:50%;
+            transform:translateX(-50%);
+            color:#8899bb;
+            font-size:14px;
+            background:#0a0a1aee;
+            padding:10px 24px;
+            border-radius:12px;
+            border:1px solid #2a2a4a;
+            text-align:center;
+            user-select:none;
+            backdrop-filter:blur(8px);
+            z-index:10;
+        }
+        .info span{
+            color:#ffcc44;
+        }
+        @media(max-width:700px){
+            .info{font-size:12px;padding:6px 16px;bottom:10px;}
+        }
+    </style>
+</head>
+<body>
+<canvas id="fightCanvas" width="960" height="540"></canvas>
+<div class="info">
+    🔫 <span>枪战模式</span> · 自动射击 · 流畅运行
+</div>
+<script>
+const canvas = document.getElementById('fightCanvas');
+const ctx = canvas.getContext('2d');
+
+// ----- 子弹类 -----
+class Bullet{
+    constructor(x,y,vx,vy,color,size=4,damage=12){
+        this.x=x; this.y=y;
+        this.vx=vx; this.vy=vy;
+        this.color=color;
+        this.size=size;
+        this.damage=damage;
+        this.life=100;
+        this.trail=[];
+        this.alive=true;
+    }
+    update(){
+        this.trail.push({x:this.x,y:this.y});
+        if(this.trail.length>5) this.trail.shift();
+        this.x+=this.vx;
+        this.y+=this.vy;
+        this.life--;
+        if(this.life<=0 || this.x<0 || this.x>960 || this.y<0 || this.y>540){
+            this.alive=false;
+        }
+    }
+    draw(){
+        for(let i=0;i<this.trail.length;i++){
+            let alpha=i/this.trail.length*0.5;
+            ctx.globalAlpha=alpha;
+            ctx.fillStyle=this.color;
+            let s=this.size*(0.3+i/this.trail.length*0.7);
+            ctx.beginPath();
+            ctx.arc(this.trail[i].x,this.trail[i].y,s,0,Math.PI*2);
+            ctx.fill();
+        }
+        ctx.globalAlpha=1;
+        ctx.shadowColor=this.color;
+        ctx.shadowBlur=20;
+        ctx.fillStyle='#ffffff';
+        ctx.beginPath();
+        ctx.arc(this.x,this.y,this.size*1.2,0,Math.PI*2);
+        ctx.fill();
+        ctx.fillStyle=this.color;
+        ctx.beginPath();
+        ctx.arc(this.x,this.y,this.size*0.8,0,Math.PI*2);
+        ctx.fill();
+        ctx.shadowBlur=0;
+    }
+}
+
+// ----- 粒子系统 -----
+class Particle{
+    constructor(x,y,color,spdX,spdY,life,size,type='circle'){
+        this.x=x; this.y=y; this.color=color;
+        this.spdX=spdX; this.spdY=spdY;
+        this.life=life; this.maxLife=life; this.size=size;
+        this.type=type;
+        this.rot=Math.random()*6.28;
+        this.rotSpd=(Math.random()-0.5)*0.2;
+    }
+    update(){
+        this.x+=this.spdX; this.y+=this.spdY;
+        this.spdX*=0.97; this.spdY*=0.97;
+        this.life--;
+        this.rot+=this.rotSpd;
+        if(this.type==='smoke') this.size*=1.02;
+    }
+    draw(){
+        let alpha=this.life/this.maxLife;
+        ctx.globalAlpha=alpha*0.9;
+        ctx.save();
+        ctx.translate(this.x,this.y);
+        ctx.rotate(this.rot);
+        ctx.fillStyle=this.color;
+        ctx.strokeStyle=this.color;
+        ctx.lineWidth=1.5;
+        if(this.type==='circle'){
+            ctx.beginPath();
+            ctx.arc(0,0,this.size*alpha,0,Math.PI*2);
+            ctx.fill();
+        } else if(this.type==='spark'){
+            let len=this.size*2.5*alpha;
+            ctx.beginPath();
+            ctx.moveTo(-len,0);
+            ctx.lineTo(len,0);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(0,0,this.size*0.5*alpha,0,Math.PI*2);
+            ctx.fill();
+        } else if(this.type==='smoke'){
+            ctx.globalAlpha=alpha*0.3;
+            ctx.beginPath();
+            ctx.arc(0,0,this.size*alpha*2,0,Math.PI*2);
+            ctx.fill();
+        } else if(this.type==='shell'){
+            ctx.globalAlpha=alpha;
+            ctx.fillStyle='#ccaa44';
+            ctx.fillRect(-this.size/2, -this.size/4, this.size, this.size/2);
+        }
+        ctx.restore();
+        ctx.globalAlpha=1;
+    }
+}
+
+let particles=[];
+let bullets=[];
+
+function spawnBurst(x,y,color,count,type='circle'){
+    for(let i=0;i<count;i++){
+        let angle=Math.random()*Math.PI*2;
+        let speed=1+Math.random()*4;
+        let life=12+Math.random()*18;
+        let size=2+Math.random()*4;
+        let p=new Particle(
+            x+(Math.random()-0.5)*8,
+            y+(Math.random()-0.5)*8,
+            color,
+            Math.cos(angle)*speed,
+            Math.sin(angle)*speed-0.3,
+            life,size,type
+        );
+        particles.push(p);
+    }
+}
+
+function spawnSmoke(x,y,count=8){
+    for(let i=0;i<count;i++){
+        let angle=Math.random()*Math.PI*2;
+        let speed=0.3+Math.random()*1.2;
+        let p=new Particle(
+            x+(Math.random()-0.5)*10,
+            y+(Math.random()-0.5)*10,
+            '#8899aa',
+            Math.cos(angle)*speed,
+            Math.sin(angle)*speed-0.2,
+            20+Math.random()*20,
+            5+Math.random()*10,'smoke'
+        );
+        particles.push(p);
+    }
+}
+
+function spawnRing(x,y,color){
+    for(let i=0;i<16;i++){
+        let angle=(i/16)*Math.PI*2;
+        let speed=2+Math.random()*3;
+        let p=new Particle(
+            x,y,color,
+            Math.cos(angle)*speed,
+            Math.sin(angle)*speed,
+            12+Math.random()*10,
+            2+Math.random()*3,'spark'
+        );
+        p.color=color;
+        particles.push(p);
+    }
+}
+
+// ----- 枪械类型 -----
+const GUNS = [
+    {name:'手枪', color:'#ffdd44', damage:12, fireRate:12, bulletSpeed:10, spread:0.06, magSize:12, reloadTime:35, auto:false},
+    {name:'步枪', color:'#44ddff', damage:15, fireRate:7, bulletSpeed:14, spread:0.04, magSize:25, reloadTime:45, auto:true},
+    {name:'霰弹枪', color:'#ff8844', damage:7, fireRate:18, bulletSpeed:9, spread:0.20, magSize:8, reloadTime:50, auto:false, pellets:4},
+    {name:'狙击枪', color:'#ff44ff', damage:35, fireRate:28, bulletSpeed:18, spread:0.02, magSize:5, reloadTime:55, auto:false},
+    {name:'冲锋枪', color:'#44ff88', damage:9, fireRate:3, bulletSpeed:12, spread:0.10, magSize:35, reloadTime:32, auto:true},
+];
+
+// ----- 对话台词 -----
+const GUN_INSULTS = [
+    '吃子弹！', '砰砰！', '去死！', '爆头！', '哈哈！', '太慢！',
+    '再见！', '哒哒哒！', '你躲不掉！', '瞄准！', '射击！', '完蛋！',
+    'BIU！', '中！', '看枪！', '扫射！', '你完了！', '再见了！',
+    '砰！', '哒！', '突突！', '击杀！', '下一个！',
+    'Got you!', 'Headshot!', 'Boom!', 'Too slow!', 'Bye!', 'Ez!',
+];
+
+// ----- 人物数据 -----
+const MAX_HP=100;
+const BAR_WIDTH=70;
+const GROUND_Y=440;
+
+function createPlayer(x, color){
+    return {
+        x:x, y:300,
+        vx:0, vy:0,
+        hp:MAX_HP,
+        color:color,
+        facing: x < 480 ? 1 : -1,
+        animTimer:0,
+        state:'idle',
+        animFrame:0,
+        animTotal:0,
+        deadTimer:0,
+        opacity:1,
+        gunIdx: Math.floor(Math.random() * GUNS.length),
+        gunTimer:0,
+        ammo: 12,
+        maxAmmo: 12,
+        reloading: false,
+        reloadTimer: 0,
+        shootCooldown: 0,
+        dialogText: '',
+        dialogTimer: 0,
+        dialogDuration: 70,
+        aiTimer: 0,
+        targetX: x,
+        isMoving: false
+    };
+}
+
+const playerA = createPlayer(200, '#44aaff');
+const playerB = createPlayer(760, '#ff5566');
+
+function initGun(p){
+    let gun = GUNS[p.gunIdx];
+    p.maxAmmo = gun.magSize;
+    p.ammo = gun.magSize;
+    p.reloading = false;
+    p.reloadTimer = 0;
+    p.shootCooldown = 0;
+}
+
+initGun(playerA);
+initGun(playerB);
+
+let fightTimer=0;
+let globalShake=0;
+
+function sayGunSomething(entity){
+    if(entity.dialogTimer > 0) return;
+    let msg = GUN_INSULTS[Math.floor(Math.random() * GUN_INSULTS.length)];
+    if(entity.state === 'hurt'){
+        msg = ['啊！', '疼！', '可恶！', '被击中！', '好疼！', '你等着！'][Math.floor(Math.random()*6)];
+    } else if(entity.reloading){
+        msg = ['换弹！', '装弹！', '等等！', '马上！', '弹夹！'][Math.floor(Math.random()*5)];
+    }
+    entity.dialogText = msg;
+    entity.dialogTimer = entity.dialogDuration;
+    spawnBurst(entity.x, entity.y - 100, '#ffdd88', 3, 'spark');
+}
+
+function drawDialog(entity){
+    if(entity.dialogTimer <= 0 || entity.state === 'dead') return;
+    if(entity.opacity < 0.3) return;
+    
+    let alpha = Math.min(1, entity.dialogTimer / 20);
+    let x = entity.x;
+    let y = entity.y - 100 - Math.max(0, (entity.dialogDuration - entity.dialogTimer) * 0.3);
+    let isA = entity.color === '#44aaff';
+    
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    
+    let text = entity.dialogText;
+    ctx.font = 'bold 18px "Microsoft YaHei", "PingFang SC", sans-serif';
+    let metrics = ctx.measureText(text);
+    let textWidth = metrics.width;
+    let padding = 14;
+    let boxWidth = Math.max(textWidth + padding * 2, 50);
+    let boxHeight = 44;
+    let radius = 12;
+    
+    ctx.shadowColor = 'rgba(0,0,0,0.6)';
+    ctx.shadowBlur = 20;
+    ctx.shadowOffsetY = 4;
+    
+    let gradient = ctx.createLinearGradient(x - boxWidth/2, y, x - boxWidth/2, y + boxHeight);
+    if(isA){
+        gradient.addColorStop(0, '#2a4a7a');
+        gradient.addColorStop(1, '#1a2a5a');
+    } else {
+        gradient.addColorStop(0, '#7a2a3a');
+        gradient.addColorStop(1, '#5a1a2a');
+    }
+    ctx.fillStyle = gradient;
+    ctx.shadowColor = isA ? 'rgba(68,170,255,0.4)' : 'rgba(255,68,85,0.4)';
+    ctx.shadowBlur = 25;
+    
+    ctx.beginPath();
+    ctx.moveTo(x - boxWidth/2 + radius, y);
+    ctx.lineTo(x + boxWidth/2 - radius, y);
+    ctx.quadraticCurveTo(x + boxWidth/2, y, x + boxWidth/2, y + radius);
+    ctx.lineTo(x + boxWidth/2, y + boxHeight - radius);
+    ctx.quadraticCurveTo(x + boxWidth/2, y + boxHeight, x + boxWidth/2 - radius, y + boxHeight);
+    ctx.lineTo(x - boxWidth/2 + radius, y + boxHeight);
+    ctx.quadraticCurveTo(x - boxWidth/2, y + boxHeight, x - boxWidth/2, y + boxHeight - radius);
+    ctx.lineTo(x - boxWidth/2, y + radius);
+    ctx.quadraticCurveTo(x - boxWidth/2, y, x - boxWidth/2 + radius, y);
+    ctx.closePath();
+    ctx.fill();
+    
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = isA ? '#88ddff' : '#ff8888';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    
+    ctx.beginPath();
+    ctx.moveTo(x - 6, y + boxHeight);
+    ctx.lineTo(x, y + boxHeight + 12);
+    ctx.lineTo(x + 6, y + boxHeight);
+    ctx.fillStyle = gradient;
+    ctx.fill();
+    ctx.strokeStyle = isA ? '#88ddff' : '#ff8888';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 18px "Microsoft YaHei", "PingFang SC", sans-serif';
+    ctx.fillText(text, x, y + boxHeight/2);
+    
+    ctx.restore();
+}
+
+function switchGun(p){
+    let newIdx;
+    do {
+        newIdx = Math.floor(Math.random() * GUNS.length);
+    } while(newIdx === p.gunIdx && GUNS.length > 1);
+    p.gunIdx = newIdx;
+    initGun(p);
+    spawnBurst(p.x, p.y-40, '#ffffff', 12, 'spark');
+    spawnRing(p.x, p.y-40, GUNS[newIdx].color);
+}
+
+function shoot(p, targetX, targetY){
+    if(p.reloading || p.shootCooldown > 0 || p.ammo <= 0) return false;
+    if(p.state === 'dead') return false;
+    
+    let gun = GUNS[p.gunIdx];
+    let angle = Math.atan2(targetY - p.y, targetX - p.x);
+    let spread = (Math.random() - 0.5) * gun.spread;
+    let finalAngle = angle + spread;
+    
+    let muzzleDist = 28;
+    let muzzleX = p.x + Math.cos(angle) * muzzleDist;
+    let muzzleY = p.y + Math.sin(angle) * muzzleDist - 10;
+    
+    let pelletCount = gun.pellets || 1;
+    for(let i=0; i<pelletCount; i++){
+        let spreadOffset = (Math.random() - 0.5) * gun.spread * 1.5;
+        let a = finalAngle + spreadOffset;
+        let speed = gun.bulletSpeed + (Math.random() - 0.5) * 2;
+        let b = new Bullet(
+            muzzleX, muzzleY,
+            Math.cos(a) * speed,
+            Math.sin(a) * speed,
+            gun.color,
+            3 + (gun.pellets ? 2 : 0),
+            gun.damage * (gun.pellets ? 0.6 : 1)
+        );
+        bullets.push(b);
+    }
+    
+    spawnBurst(muzzleX, muzzleY, '#ffdd44', 6, 'spark');
+    spawnBurst(muzzleX, muzzleY, '#ffaa22', 4, 'circle');
+    spawnSmoke(muzzleX, muzzleY, 4);
+    
+    for(let i=0; i<(gun.pellets||1); i++){
+        let shell = new Particle(
+            p.x - p.facing*8 + (Math.random()-0.5)*8,
+            p.y - 20 + (Math.random()-0.5)*5,
+            '#ccaa44',
+            -p.facing*1.5 + (Math.random()-0.5)*2,
+            -2 + (Math.random()-0.5)*2,
+            15+Math.random()*15,
+            3+Math.random()*3,'shell'
+        );
+        particles.push(shell);
+    }
+    
+    p.ammo--;
+    p.shootCooldown = gun.fireRate;
+    p.state = 'shooting';
+    p.animTimer = 6;
+    p.animFrame = 0;
+    p.animTotal = 6;
+    
+    globalShake = Math.max(globalShake, 2 + (gun.pellets?3:0));
+    
+    if(Math.random() < 0.15) sayGunSomething(p);
+    return true;
+}
+
+function startReload(p){
+    if(p.reloading || p.ammo === GUNS[p.gunIdx].magSize || p.state === 'dead') return;
+    p.reloading = true;
+    p.reloadTimer = GUNS[p.gunIdx].reloadTime;
+    sayGunSomething(p);
+}
+
+// ----- 绘图函数 -----
+function drawChar(p){
+    if(p.opacity <= 0) return;
+    
+    ctx.save();
+    ctx.globalAlpha = p.opacity;
+    ctx.translate(p.x, p.y);
+    ctx.scale(p.facing,1);
+    const col=p.color;
+    const gun = GUNS[p.gunIdx];
+
+    if(p.state==='dead'){
+        let progress = p.deadTimer / 30;
+        if(progress > 1) progress = 1;
+        let angle = progress * 1.5;
+        let yOffset = progress * 60;
+        ctx.rotate(angle);
+        ctx.translate(0, yOffset);
+        ctx.fillStyle = '#667788';
+        ctx.shadowBlur = 0;
+        ctx.fillRect(-20,-12,40,24);
+        ctx.beginPath();
+        ctx.arc(-20,-6,10,0,Math.PI*2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(20,-6,10,0,Math.PI*2);
+        ctx.fill();
+        ctx.fillRect(-16,8,10,18);
+        ctx.fillRect(6,8,10,18);
+        ctx.fillRect(-28,-8,12,6);
+        ctx.fillRect(16,-8,12,6);
+        ctx.restore();
+        return;
+    }
+
+    if(p.state==='hurt' && p.animFrame > p.animTotal*0.5){
+        ctx.fillStyle='#ffffff';
+    } else {
+        ctx.fillStyle=col;
+    }
+
+    ctx.shadowColor=col;
+    ctx.shadowBlur=6;
+    ctx.fillRect(-14,-50,28,42);
+    ctx.beginPath();
+    ctx.arc(0,-62,14,0,Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle='#2a3a4a';
+    ctx.fillRect(-10,-38,20,8);
+    ctx.fillStyle=col;
+    ctx.shadowBlur=0;
+    
+    // 腿
+    if(p.state==='hurt'){
+        let tilt = Math.sin((p.animFrame/Math.max(p.animTotal,1)) * Math.PI) * 4;
+        ctx.fillRect(-10 + tilt*0.2, -6 + Math.abs(tilt)*0.3, 10, 28);
+        ctx.fillRect(0 - tilt*0.2, -6 + Math.abs(tilt)*0.3, 10, 28);
+    } else if(p.reloading){
+        ctx.fillRect(-14, -6, 10, 30);
+        ctx.fillRect(4, -6, 10, 30);
+        ctx.fillRect(-12, -2, 6, 10);
+        ctx.fillRect(6, -2, 6, 10);
+    } else {
+        let stand = Math.sin(fightTimer * 0.03) * 1;
+        ctx.fillRect(-12 + stand, -6, 10, 30);
+        ctx.fillRect(2 - stand, -6, 10, 30);
+    }
+    
+    // 手臂 + 枪
+    ctx.fillStyle=col;
+    if(p.state==='shooting' || (p.state==='idle' && p.shootCooldown > 0)){
+        let progress = p.animFrame / Math.max(p.animTotal,1);
+        let recoil = Math.sin(progress * Math.PI) * 5;
+        ctx.fillRect(10, -44 - recoil*0.3, 14, 7);
+        ctx.fillRect(18, -50 - recoil*0.5, 6, 12);
+        ctx.save();
+        ctx.translate(24, -46 - recoil*0.3);
+        ctx.rotate(0.1 - recoil*0.02);
+        ctx.fillStyle = gun.color;
+        ctx.shadowColor = gun.color;
+        ctx.shadowBlur = 8;
+        ctx.fillRect(0, -3, 26, 6);
+        ctx.fillRect(18, -4, 4, 8);
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#333';
+        ctx.fillRect(0, -2, 5, 4);
+        ctx.restore();
+        ctx.fillRect(-24, -38, 14, 7);
+    } else if(p.reloading){
+        ctx.fillRect(10, -42, 14, 7);
+        ctx.fillRect(-22, -38, 14, 7);
+        ctx.save();
+        ctx.translate(20, -30);
+        ctx.rotate(0.6);
+        ctx.fillStyle = gun.color;
+        ctx.shadowColor = gun.color;
+        ctx.shadowBlur = 8;
+        ctx.fillRect(0, -3, 22, 6);
+        ctx.restore();
+        if(p.reloadTimer < 15){
+            ctx.fillStyle = '#ccaa44';
+            ctx.fillRect(-10, -20, 6, 12);
+        }
+    } else if(p.state==='hurt'){
+        ctx.fillRect(14 - 4, -40, 12, 7);
+        ctx.fillRect(-24 + 4, -40, 12, 7);
+    } else {
+        let swing = Math.sin(fightTimer * 0.03) * 1;
+        ctx.fillRect(14 + swing, -40 + swing*0.3, 14, 7);
+        ctx.fillRect(-22 - swing, -40 - swing*0.3, 14, 7);
+        ctx.save();
+        ctx.translate(28 + swing, -42 + swing*0.2);
+        ctx.rotate(0.1 + Math.sin(fightTimer * 0.02) * 0.05);
+        ctx.fillStyle = gun.color;
+        ctx.shadowColor = gun.color;
+        ctx.shadowBlur = 8;
+        ctx.fillRect(0, -3, 24, 6);
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#333';
+        ctx.fillRect(0, -2, 4, 4);
+        ctx.restore();
+    }
+    
+    ctx.fillStyle = '#ffffff80';
+    ctx.font = '9px monospace';
+    let ammoText = p.reloading ? '🔄' : `${p.ammo}/${GUNS[p.gunIdx].magSize}`;
+    ctx.fillText(ammoText, -16, -90);
+    ctx.fillStyle = '#8899bb80';
+    ctx.font = '8px monospace';
+    ctx.fillText(GUNS[p.gunIdx].name, -16, -78);
+
+    ctx.restore();
+}
+
+function respawnPlayer(p){
+    p.hp = MAX_HP;
+    p.state = 'idle';
+    p.deadTimer = 0;
+    p.opacity = 1;
+    p.x = p.color === '#44aaff' ? 200 : 760;
+    p.y = 300;
+    p.facing = p.x < 480 ? 1 : -1;
+    p.animTimer = 0;
+    p.animFrame = 0;
+    p.reloading = false;
+    p.reloadTimer = 0;
+    p.shootCooldown = 0;
+    p.aiTimer = 0;
+    initGun(p);
+    p.dialogText = '复活！';
+    p.dialogTimer = 60;
+    spawnBurst(p.x, p.y-30, '#88ddff', 25, 'circle');
+    spawnRing(p.x, p.y-30, '#88ddff');
+}
+
+// ----- AI射击逻辑（修复版）-----
+function aiShoot(entity, opponent){
+    if(entity.state === 'dead') return;
+    if(opponent.state === 'dead') {
+        entity.vx *= 0.9;
+        return;
+    }
+    
+    const distX = opponent.x - entity.x;
+    const distY = opponent.y - entity.y;
+    const dist = Math.sqrt(distX*distX + distY*distY);
+    
+    // 移动 - 保持距离
+    let idealDist = 220 + Math.random() * 80;
+    if(dist > idealDist + 40){
+        entity.vx = (distX > 0 ? 1 : -1) * 1.5;
+    } else if(dist < idealDist - 40){
+        entity.vx = (distX > 0 ? -1 : 1) * 1.2;
+    } else {
+        entity.vx *= 0.95;
+    }
+    
+    // 换弹逻辑 - 弹药少时换弹
+    if(entity.ammo <= 1 && !entity.reloading){
+        startReload(entity);
+        return;
+    }
+    
+    // 换弹中 - 等待
+    if(entity.reloading) {
+        // 偶尔说话
+        entity.aiTimer = (entity.aiTimer || 0) + 1;
+        if(entity.aiTimer > 40 && Math.random() < 0.05){
+            sayGunSomething(entity);
+            entity.aiTimer = 0;
+        }
+        return;
+    }
+    
+    // 冷却
+    if(entity.shootCooldown > 0) return;
+    
+    // 射击
+    if(entity.ammo > 0){
+        // 根据距离调整射击概率
+        let hitChance = Math.max(0.25, 1 - (dist / 500));
+        let shootProb = 0.25 + hitChance * 0.3;
+        if(Math.random() < shootProb){
+            let targetX = opponent.x + (Math.random() - 0.5) * 30;
+            let targetY = opponent.y - 20 + (Math.random() - 0.5) * 30;
+            shoot(entity, targetX, targetY);
+        }
+    }
+    
+    // 随机切换枪械（较慢）
+    entity.gunTimer = (entity.gunTimer || 0) + 1;
+    if(entity.gunTimer > 400 + Math.random() * 200){
+        switchGun(entity);
+        entity.gunTimer = 0;
+    }
+    
+    // 随机说话
+    entity.aiTimer = (entity.aiTimer || 0) + 1;
+    if(entity.aiTimer > 50 && Math.random() < 0.02){
+        sayGunSomething(entity);
+        entity.aiTimer = 0;
+    }
+}
+
+// ----- 战斗逻辑 -----
+function logic(){
+    fightTimer++;
+    
+    // 更新对话框
+    if(playerA.dialogTimer > 0) playerA.dialogTimer--;
+    if(playerB.dialogTimer > 0) playerB.dialogTimer--;
+    
+    // 更新状态
+    [playerA, playerB].forEach(p => {
+        if(p.shootCooldown > 0) p.shootCooldown--;
+        if(p.reloading){
+            p.reloadTimer--;
+            if(p.reloadTimer <= 0){
+                p.reloading = false;
+                p.ammo = GUNS[p.gunIdx].magSize;
+                sayGunSomething(p);
+            }
+        }
+        if(p.animTimer > 0){
+            p.animTimer--;
+            p.animFrame++;
+            if(p.animFrame > p.animTotal) p.animFrame = p.animTotal;
+            if(p.animTimer <= 0 && p.state !== 'dead' && p.state !== 'hurt'){
+                p.state = 'idle';
+                p.animFrame = 0;
+                p.animTotal = 0;
+            }
+        }
+        if(p.state === 'hurt' && p.animTimer <= 0){
+            p.state = 'idle';
+        }
+    });
+
+    // 死亡处理
+    function handleDeath(p){
+        if(p.state === 'dead'){
+            p.deadTimer++;
+            p.opacity = 1 - (p.deadTimer / 90);
+            if(p.opacity < 0) p.opacity = 0;
+            if(p.deadTimer % 3 === 0){
+                spawnBurst(p.x + (Math.random()-0.5)*40, p.y-20 + (Math.random()-0.5)*30, '#8899aa', 2, 'smoke');
+            }
+            if(p.deadTimer > 90){
+                respawnPlayer(p);
+            }
+            return true;
+        }
+        return false;
+    }
+    handleDeath(playerA);
+    handleDeath(playerB);
+
+    if(playerA.state === 'dead' || playerB.state === 'dead'){
+        // 仍然更新粒子和子弹
+        for(let i=particles.length-1;i>=0;i--) {
+            particles[i].update();
+            if(particles[i].life<=0) particles.splice(i,1);
+        }
+        for(let i=bullets.length-1;i>=0;i--) {
+            bullets[i].update();
+            if(!bullets[i].alive) bullets.splice(i,1);
+        }
+        if(globalShake>0) globalShake*=0.85;
+        if(globalShake<0.1) globalShake=0;
+        return;
+    }
+
+    // AI射击
+    aiShoot(playerA, playerB);
+    aiShoot(playerB, playerA);
+
+    // 子弹更新 + 碰撞检测
+    for(let i=bullets.length-1;i>=0;i--){
+        let b = bullets[i];
+        b.update();
+        
+        [playerA, playerB].forEach(p => {
+            if(!b.alive) return;
+            if(p.state === 'dead') return;
+            let dx = b.x - p.x;
+            let dy = b.y - (p.y - 20);
+            if(Math.abs(dx) < 22 && Math.abs(dy) < 32){
+                p.hp = Math.max(0, p.hp - b.damage);
+                b.alive = false;
+                spawnBurst(b.x, b.y, '#ff4444', 12, 'spark');
+                spawnBurst(b.x, b.y, '#ff8844', 6, 'circle');
+                spawnSmoke(b.x, b.y, 6);
+                globalShake = Math.max(globalShake, 5);
+                p.state = 'hurt';
+                p.animTimer = 12;
+                p.animFrame = 0;
+                p.animTotal = 12;
+                p.vx = (b.vx > 0 ? 1 : -1) * 2.5;
+                sayGunSomething(p);
+                if(p.hp <= 0){
+                    p.state = 'dead';
+                    p.deadTimer = 0;
+                    p.opacity = 1;
+                    p.dialogText = '我死了...';
+                    p.dialogTimer = 90;
+                    spawnBurst(p.x, p.y-30, '#ff4444', 35, 'spark');
+                    spawnBurst(p.x, p.y-30, '#ffaa44', 25, 'circle');
+                    spawnRing(p.x, p.y-30, '#ff4444');
+                    globalShake = 18;
+                }
+            }
+        });
+        
+        if(!b.alive){
+            bullets.splice(i,1);
+        }
+    }
+
+    // 移动
+    [playerA, playerB].forEach(p => {
+        if(p.state !== 'dead'){
+            p.x += p.vx;
+            p.vx *= 0.9;
+            p.x = Math.max(40, Math.min(920, p.x));
+        }
+    });
+
+    // 面向
+    if(playerA.state !== 'dead' && playerB.state !== 'dead'){
+        if(playerA.x < playerB.x) { playerA.facing = 1; playerB.facing = -1; }
+        else { playerA.facing = -1; playerB.facing = 1; }
+    }
+
+    // 更新粒子
+    for(let i=particles.length-1;i>=0;i--){
+        particles[i].update();
+        if(particles[i].life<=0) particles.splice(i,1);
+    }
+
+    if(globalShake>0) globalShake*=0.85;
+    if(globalShake<0.1) globalShake=0;
+}
+
+// ----- 渲染 -----
+function render(){
+    ctx.save();
+    if(globalShake>0.5){
+        let shakeX=(Math.random()-0.5)*globalShake*1.5;
+        let shakeY=(Math.random()-0.5)*globalShake*1.5;
+        ctx.translate(shakeX,shakeY);
+    }
+
+    // 城市夜景背景
+    const grad=ctx.createLinearGradient(0,0,0,canvas.height);
+    grad.addColorStop(0,'#080818');
+    grad.addColorStop(0.5,'#101028');
+    grad.addColorStop(1,'#080818');
+    ctx.fillStyle=grad;
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    
+    // 建筑轮廓
+    ctx.fillStyle='#0a0a18';
+    let buildings = [
+        {x:20,w:35,h:45},{x:70,w:25,h:70},{x:110,w:40,h:30},
+        {x:165,w:30,h:55},{x:210,w:45,h:40},{x:270,w:25,h:65},
+        {x:310,w:35,h:35},{x:360,w:30,h:80},{x:405,w:40,h:25},
+        {x:460,w:25,h:60},{x:500,w:35,h:45},{x:550,w:30,h:70},
+        {x:595,w:40,h:30},{x:650,w:25,h:55},{x:690,w:35,h:40},
+        {x:740,w:30,h:75},{x:785,w:40,h:35},{x:840,w:25,h:50},
+        {x:880,w:35,h:60},{x:930,w:30,h:40}
+    ];
+    buildings.forEach(b => {
+        ctx.fillRect(b.x,GROUND_Y-b.h,b.w,b.h);
+        // 窗户灯光
+        for(let j=0;j<Math.floor(b.w/8);j++){
+            for(let k=0;k<Math.floor(b.h/10);k++){
+                if(Math.random()<0.2){
+                    ctx.fillStyle='#ffdd8820';
+                    ctx.fillRect(b.x+4+j*7,GROUND_Y-b.h+4+k*9,3,4);
+                }
+            }
+        }
+    });
+    
+    ctx.fillStyle='#1a1e2e';
+    ctx.fillRect(0,GROUND_Y,canvas.width,canvas.height-GROUND_Y);
+    ctx.fillStyle='#2a3040';
+    ctx.fillRect(0,GROUND_Y-2,canvas.width,3);
+    ctx.strokeStyle='#2f354a';
+    ctx.lineWidth=0.5;
+    for(let i=0;i<canvas.width;i+=30){
+        ctx.beginPath();
+        ctx.moveTo(i,GROUND_Y);
+        ctx.lineTo(i,canvas.height);
+        ctx.stroke();
+    }
+
+    // 子弹和粒子
+    bullets.forEach(b=>b.draw());
+    particles.forEach(p=>p.draw());
+
+    drawChar(playerA);
+    drawChar(playerB);
+    drawDialog(playerA);
+    drawDialog(playerB);
+
+    function drawHealth(p){
+        if(p.state === 'dead' && p.opacity < 0.3) return;
+        let x=p.x-35, y=p.y-100;
+        ctx.globalAlpha = p.opacity;
+        ctx.fillStyle='#1a1a28';
+        ctx.fillRect(x,y,BAR_WIDTH+4,12);
+        ctx.fillStyle=p.color === '#44aaff' ? '#38d068' : '#e63946';
+        let w=(p.hp/MAX_HP)*BAR_WIDTH;
+        ctx.fillRect(x+2,y+2,Math.max(0,w),8);
+        ctx.strokeStyle='#6070a0';
+        ctx.lineWidth=1;
+        ctx.strokeRect(x,y,BAR_WIDTH+4,12);
+        ctx.fillStyle='#ddeeff';
+        ctx.font='bold 9px monospace';
+        ctx.fillText(Math.floor(p.hp),x+4,y+10);
+        if(p.reloading){
+            ctx.fillStyle='#ffdd44';
+            ctx.font='8px sans-serif';
+            ctx.fillText('🔄', x + BAR_WIDTH + 10, y + 10);
+        }
+        ctx.globalAlpha = 1;
+    }
+    drawHealth(playerA);
+    drawHealth(playerB);
+
+    ctx.fillStyle='#b0c0e0';
+    ctx.font='bold 12px "Segoe UI",sans-serif';
+    let gA = GUNS[playerA.gunIdx];
+    let gB = GUNS[playerB.gunIdx];
+    ctx.fillText('🔵 ' + gA.name + ' ('+playerA.ammo+'/'+gA.magSize+')  ⚔️  ' + gB.name + ' ('+playerB.ammo+'/'+gB.magSize+') 🔴', 20, 30);
+    ctx.font = '10px "Segoe UI",sans-serif';
+    ctx.fillStyle='#8899bb';
+    ctx.fillText('💥 子弹: ' + bullets.length + '  |  粒子: ' + particles.length, 20, 48);
+
+    ctx.restore();
+}
+
+function loop(){
+    logic();
+    render();
+    requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>

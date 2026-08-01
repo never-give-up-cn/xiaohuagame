@@ -124,6 +124,75 @@ function genVillage() {
   for (let x = -14; x <= -9; x++) { setTile(x, -9, T.FENCE); setTile(x, 8, T.FENCE); }
   for (let y = -9; y <= 8; y++) { setTile(-16, y, T.FENCE); }
 }
+/* ---- 学校（教学楼天台 + 教室 + 厕所 + 操场） ---- */
+function genSchool() {
+  for (let x = 62; x <= 96; x++) for (let y = 0; y <= 22; y++) {
+    if (getTile(x, y) === undefined) {
+      const r = hash2(x, y, 21);
+      setTile(x, y, r < 0.06 ? T.TREE : (r < 0.10 ? T.BUSH : T.GRASS));
+    }
+  }
+  /* 教学楼（天台平面 + 墙沿） */
+  fillRect(64, 2, 80, 7, T.PLATFORM);
+  fillRect(64, 2, 80, 2, T.WALL);
+  fillRect(64, 2, 64, 7, T.WALL);
+  fillRect(80, 2, 80, 7, T.WALL);
+  fillRect(64, 7, 80, 7, T.WALL);
+  /* 教室（楼内） */
+  fillRect(65, 8, 79, 11, T.FLOOR);
+  fillRect(65, 8, 79, 8, T.WALL);
+  fillRect(65, 11, 79, 11, T.WALL);
+  for (let x = 67; x <= 77; x += 2) for (let y = 9; y <= 10; y++) setTile(x, y, T.BUSH);
+  setTile(72, 12, T.PLATFORM);   // 教室门口
+  /* 厕所（楼侧） */
+  fillRect(82, 3, 87, 6, T.WALL);
+  fillRect(83, 4, 86, 5, T.FLOOR);
+  setTile(84, 7, T.PLATFORM);
+  /* 操场 */
+  fillRect(64, 13, 88, 20, T.GRASS);
+  fillRect(66, 14, 80, 19, T.ROAD);   // 篮球场
+  /* 校门口 */
+  fillRect(70, 21, 78, 21, T.ROAD);
+}
+/* ---- 别墅区（楚家 + 陈家） ---- */
+function genVilla() {
+  for (let x = 62; x <= 94; x++) for (let y = -22; y <= -2; y++) {
+    if (getTile(x, y) === undefined) {
+      const r = hash2(x, y, 23);
+      setTile(x, y, r < 0.05 ? T.TREE : (r < 0.09 ? T.BUSH : T.GRASS));
+    }
+  }
+  fillRect(64, -16, 76, -6, T.WALL);      // 楚家
+  fillRect(65, -15, 75, -7, T.FLOOR);
+  setTile(70, -5, T.PLATFORM);
+  fillRect(80, -16, 92, -6, T.WALL);      // 陈家
+  fillRect(81, -15, 91, -7, T.FLOOR);
+  setTile(86, -5, T.PLATFORM);
+  for (let x = 70; x <= 86; x++) setTile(x, -4, T.ROAD);
+  for (let y = -4; y <= 20; y++) { setTile(78, y, T.ROAD); setTile(88, y, T.ROAD); }
+}
+/* ---- 银行 ---- */
+function genBank() {
+  for (let x = 30; x <= 37; x++) for (let y = -8; y <= -1; y++) {
+    if (getTile(x, y) === undefined) setTile(x, y, hash2(x, y, 27) < 0.08 ? T.TREE : T.GRASS);
+  }
+  fillRect(31, -7, 36, -2, T.WALL);
+  fillRect(32, -6, 35, -3, T.FLOOR);
+  fillRect(32, -4, 35, -4, T.WALL);      // 柜台
+  setTile(33, -1, T.PLATFORM);           // 大门
+  for (let y = -1; y <= 1; y++) setTile(33, y, T.ROAD);
+}
+/* ---- 医院 ---- */
+function genHospital() {
+  for (let x = 48; x <= 58; x++) for (let y = -8; y <= 0; y++) {
+    if (getTile(x, y) === undefined) setTile(x, y, hash2(x, y, 29) < 0.06 ? T.TREE : T.GRASS);
+  }
+  fillRect(49, -7, 57, -2, T.WALL);
+  fillRect(50, -6, 56, -3, T.FLOOR);
+  fillRect(50, -6, 56, -6, T.WALL);
+  setTile(53, -1, T.PLATFORM);           // 大门
+  for (let y = -1; y <= 1; y++) setTile(53, y, T.ROAD);
+}
 function genTunnel() {
   for (let x = 46; x <= 60; x++) {
     for (let y = 6; y <= 12; y++) {
@@ -180,6 +249,10 @@ function genForest() {
 const REGIONS = {
   station_area: { gen: genStationArea },
   tower: { gen: genTower },
+  school: { gen: genSchool },
+  villa: { gen: genVilla },
+  bank: { gen: genBank },
+  hospital: { gen: genHospital },
   village: { gen: genVillage },
   tunnel: { gen: genTunnel },
   service: { gen: genService },

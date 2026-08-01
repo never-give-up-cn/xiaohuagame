@@ -1,7 +1,7 @@
 /* =====================================================
    场景系统：山村小屋 / 火车车厢 / 北非营地（程序化绘制 + 动态光影）
 ===================================================== */
-import { Graphics, Texture, Sprite } from 'pixi.js';
+import { Graphics, Texture, Sprite, Text } from 'pixi.js';
 
 /* ---- 工具：Canvas 线性渐变纹理 ---- */
 function gradientTexture(w, h, stops, deg = 180) {
@@ -30,7 +30,9 @@ function rr(g, x, y, w, h, r) {
 const SCENE_FUNCS = {
   hut: drawHut,
   train: drawTrain,
-  africa: drawAfrica
+  africa: drawAfrica,
+  taxi: drawTaxi,
+  group: drawGroup
 };
 
 /* 绘制场景到 container；返回每帧更新函数（可为 null） */
@@ -249,5 +251,152 @@ function drawAfrica(container, w, h) {
     flame.ellipse(fireX, fireY - 8 * s, 6.5 * s, 15 * s); flame.fill(0xffb347);
     flame.ellipse(fireX, fireY - 4, 4.2 * s, 9 * s); flame.fill(0xff7b2d);
     glow.alpha = 0.13 + Math.sin(t * 5) * 0.05;
+  };
+}
+
+/* ================= 出租车内 · 夜色街道（行驶中） ================= */
+function drawTaxi(container, w, h) {
+  /* 车内内饰 */
+  const inner = new Sprite(gradientTexture(w, h, [
+    [0, '#15100c'], [0.6, '#201812'], [1, '#251c14']
+  ]));
+  inner.width = w; inner.height = h;
+  container.addChild(inner);
+
+  /* 前挡风玻璃（夜景街道） */
+  const glassY = h * 0.06, glassH = h * 0.40;
+  const glass = new Sprite(gradientTexture(w, h * 0.42, [
+    [0, '#0a1018'], [1, '#141d28']
+  ], 0));
+  glass.y = glassY;
+  container.addChild(glass);
+
+  /* 街道灯光：路灯 + 商铺灯光横向飞过 */
+  const lights = [];
+  for (let i = 0; i < 30; i++) {
+    const dot = new Graphics();
+    dot.circle(0, 0, 1.5 + Math.random() * 2.2);
+    dot.fill(Math.random() < 0.6 ? 0xffd27a : 0x9ad0ff);
+    dot.alpha = 0.4 + Math.random() * 0.6;
+    dot.y = glassY + Math.random() * glassH;
+    dot.x = Math.random() * w;
+    container.addChild(dot);
+    lights.push({ g: dot, speed: 260 + Math.random() * 320, y0: dot.y, amp: Math.random() * 10 });
+  }
+  /* 路灯柱快速掠过 */
+  const poles = [];
+  for (let i = 0; i < 5; i++) {
+    const p = new Graphics();
+    p.rect(-3, 0, 6, glassH); p.fill(0x3a4656);
+    p.rect(-5, -6, 10, 8); p.fill(0xffe9b8);
+    p.x = w * 0.9 + i * (w / 5); p.y = glassY;
+    container.addChild(p);
+    poles.push({ g: p, x0: p.x });
+  }
+
+  /* 仪表台 + 方向盘 */
+  const dash = new Graphics();
+  dash.rect(0, h * 0.52, w, h * 0.08); dash.fill(0x241a12);
+  dash.rect(0, h * 0.52, w, 3); dash.fill(0x3a2c1c);
+  container.addChild(dash);
+  const wheel = new Graphics();
+  wheel.circle(w * 0.18, h * 0.55, 26); wheel.stroke({ width: 7, color: 0x3a2c1c });
+  wheel.circle(w * 0.18, h * 0.55, 4); wheel.fill(0x3a2c1c);
+  container.addChild(wheel);
+
+  /* 轻微行驶震动 */
+  let t = 0;
+  const shakeWrap = new Container();
+  container.addChildAt(shakeWrap, 0);
+  [glass, ...lights.map(l => l.g), ...poles.map(p => p.g), dash, wheel].forEach(o => {
+    if (o !== shakeWrap) container.removeChild(o);
+    shakeWrap.addChild(o);
+  });
+  return dtSec => {
+    t += dtSec;
+    shakeWrap.y = Math.sin(t * 23) * 1.4 + Math.sin(t * 37.7) * 0.8;
+    lights.forEach(l => {
+      l.g.x -= l.speed * dtSec;
+      l.g.y = l.y0 + Math.sin(t * 3 + l.y0) * l.amp;
+      if (l.g.x < -6) { l.g.x = w + 6; l.g.y = glassY + Math.random() * glassH; l.y0 = l.g.y; }
+    });
+    poles.forEach(p => {
+      p.g.x -= 420 * dtSec;
+      if (p.g.x < -20) p.g.x = w + 20;
+    });
+  };
+}
+
+/* ================= 鹏展大厦 · 门口街道 ================= */
+function drawGroup(container, w, h) {
+  /* 都市黄昏 */
+  const sky = new Sprite(gradientTexture(w, h, [
+    [0, '#1d2b45'], [0.55, '#243652'], [1, '#2c3f5e']
+  ]));
+  sky.width = w; sky.height = h;
+  container.addChild(sky);
+
+  /* 远处楼群剪影 */
+  const far = new Graphics();
+  for (let i = 0; i < 9; i++) {
+    const bw = w * (0.045 + Math.random() * 0.03);
+    const bh = h * (0.16 + Math.random() * 0.22);
+    far.rect(w * (0.02 + i * 0.105), h * (0.72 - bh / h * 0.3), bw, bh);
+    far.fill(Math.random() < 0.5 ? 0x1a2438 : 0x202c44);
+  }
+  /* 远楼窗户微光 */
+  for (let i = 0; i < 26; i++) {
+    far.rect(w * (0.02 + Math.random() * 0.95), h * (0.30 + Math.random() * 0.34), 2.5, 3);
+    far.fill({ color: 0xffd27a, alpha: 0.35 + Math.random() * 0.4 });
+  }
+  container.addChild(far);
+
+  /* 主楼：鹏展大厦（玻璃幕墙） */
+  const bx = w * 0.56, bw2 = w * 0.34, bh2 = h * 0.62;
+  const tower = new Graphics();
+  tower.rect(bx, h * 0.14, bw2, bh2); tower.fill(0x1f2d4a);
+  tower.rect(bx - 6, h * 0.14, bw2 + 12, 7); tower.fill(0x3a4a6a);
+  tower.rect(bx - 6, h * 0.14 + bh2 - 3, bw2 + 12, 6); tower.fill(0x3a4a6a);
+  /* 玻璃窗格 */
+  for (let r = 0; r < 12; r++) {
+    for (let c = 0; c < 7; c++) {
+      tower.rect(bx + 12 + c * (bw2 - 24) / 7, h * 0.16 + r * (bh2 - 22) / 12, (bw2 - 24) / 7 - 7, (bh2 - 22) / 12 - 5);
+      tower.fill({ color: Math.random() < 0.25 ? 0xffd27a : 0x33507a, alpha: Math.random() < 0.25 ? 0.8 : 0.6 });
+    }
+  }
+  /* 楼顶招牌 */
+  const sign = new Text({ text: '鹏展集团', style: { fontSize: 21, fontWeight: '700', fill: 0xf0c75e, letterSpacing: 4 } });
+  sign.anchor.set(0.5, 0);
+  sign.x = bx + bw2 / 2; sign.y = h * 0.088;
+  container.addChild(sign, tower);
+
+  /* 大厦入口 */
+  const door = new Graphics();
+  door.rect(bx + bw2 / 2 - 42, h * 0.14 + bh2 - 46, 84, 46); door.fill(0x0d1524);
+  door.rect(bx + bw2 / 2 - 42, h * 0.14 + bh2 - 46, 84, 4); door.fill(0xf0c75e);
+  door.rect(bx + bw2 / 2 - 50, h * 0.14 + bh2 - 50, 100, 8); door.fill(0x4a5a7a);
+  container.addChild(door);
+
+  /* 门前广场 + 街道 */
+  const ground = new Graphics();
+  ground.rect(0, h * 0.76, w, h * 0.24); ground.fill(0x232d3d);
+  ground.rect(0, h * 0.76, w, 4); ground.fill(0x39445a);
+  ground.rect(bx - w * 0.04, h * 0.76, w * 0.42, 5); ground.fill(0x4a5a72);
+  container.addChild(ground);
+
+  /* 街灯 */
+  for (let i = 0; i < 3; i++) {
+    const lp = new Graphics();
+    lp.rect(w * (0.10 + i * 0.16), h * 0.66, 4, h * 0.10); lp.fill(0x39445a);
+    lp.rect(w * (0.10 + i * 0.16) - 8, h * 0.64, 20, 5); lp.fill(0x39445a);
+    lp.circle(w * (0.10 + i * 0.16), h * 0.645, 4); lp.fill(0xffe9b8);
+    container.addChild(lp);
+  }
+
+  /* 动态：招牌流光 */
+  let t = 0;
+  return dtSec => {
+    t += dtSec;
+    sign.alpha = 0.85 + Math.sin(t * 2) * 0.15;
   };
 }

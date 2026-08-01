@@ -144,6 +144,7 @@ export function buildCharacter(id, cfg) {
   let stateTime = 0;
   const blinkTimer = { next: 2.5, open: 1 };
   let speakAmp = 1;
+  let walkPhase = 0;
 
   const parts = { root, hip, torso, armL, armR, legL, legR, head, mouth, eyeL, eyeR, neck, nameTag, rankTag };
 
@@ -157,6 +158,8 @@ export function buildCharacter(id, cfg) {
       tween(root, { alpha: 1 }, 300);
       tween(hip, { rotation: 0 }, 400);
     } else if (s === 'speak') {
+      tween(root, { alpha: 1 }, 300);
+    } else if (s === 'walk') {
       tween(root, { alpha: 1 }, 300);
     } else if (s === 'fall') {
       // 倒地：旋转 + 下沉 + 淡出
@@ -216,6 +219,19 @@ export function buildCharacter(id, cfg) {
     } else if (state === 'dim') {
       torso.rotation = Math.sin(t * 1.4) * 0.012;
       head.rotation = Math.sin(t * 0.9) * 0.02;
+    } else if (state === 'walk') {
+      /* 行走：双腿交替摆动 + 身体起伏 */
+      walkPhase += dtSec * 10;
+      const s = Math.sin(walkPhase);
+      legL.rotation = s * 0.55;
+      legR.rotation = -s * 0.55;
+      torso.rotation = s * 0.035 + 0.05;         // 微微前倾
+      head.rotation = s * 0.05;
+      armL.rotation = -s * 0.35 + 0.15;
+      armR.rotation = s * 0.35 - 0.15;
+      hip.y = Math.abs(Math.cos(walkPhase)) * -4; // 上下起伏
+      mouth.scale.y = 1;
+      eyeL.scale.y = 1; eyeR.scale.y = 1;
     } else if (state === 'fall') {
       head.rotation = -0.45 + Math.sin(t * 2) * 0.03;
     }

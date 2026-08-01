@@ -1,10 +1,12 @@
 /* =====================================================
-   入口：PixiJS 装配 + 剧本引擎 + 自动对话 + 存档
+   入口：PixiJS 装配 + 剧本引擎 + 开放地图 + 旅行系统 + 自动对话 + 存档
+   模式：story（剧情） ↔ map（开放地图） ↔ travel（移动演出）
 ===================================================== */
 import { Application, Container } from 'pixi.js';
-import { CHAPTER, CHARACTERS } from './data.js';
+import { SECTIONS, CHARACTERS, PLACES } from './data.js';
 import { drawScene } from './scenes.js';
 import { Stage } from './bones.js';
+import { PixelWorld, MAPS } from './world.js';
 import { runBattle } from './battle.js';
 import { updateTweens } from './tween.js';
 import * as UI from './ui.js';
@@ -12,21 +14,36 @@ import * as UI from './ui.js';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const $ = UI.$;
 
+/* 全局错误捕获（生产调试用） */
+window.addEventListener('unhandledrejection', e => {
+  console.error('⚠ UNHANDLED REJECTION:', e.reason && (e.reason.stack || e.reason.message || e.reason));
+});
+window.addEventListener('error', e => {
+  console.error('⚠ GLOBAL ERROR:', e.error ? (e.error.stack || e.error.message) : e.message);
+});
+
 /* ---- 状态 ---- */
-let curIdx = 0, running = false, pendingMsg = null, autoPlay = false;
+let mode = 'story';                 // story | map | travel
+let activeSection = 'village';
+let curIdx = 0;
+let running = false;
+let pendingMsg = null;
+let autoPlay = false;
+let currentPlace = 'village';
 let currentBg = 'hut';
 let sceneUpdater = null;
 
 /* ---- Pixi 初始化 ---- */
 const app = new Application();
-await app.init({ resizeTo: $('gameArea'), background: '#0c1220', antialias: true, resolution: 1 });
+await app.init({ resizeTo: $('gameArea'), background: '#0c1220', antialias: true });
 $('gameArea').insertBefore(app.canvas, $('gameArea').firstChild);
 
-const world = new Container();        // 场景层 + 战斗舞台
+const world = new Container();        // 场景层 + 战斗舞台 + 地图层
 const stageLayer = new Container();   // 对话立绘层
 const fxLayer = new Container();      // 特效层
 app.stage.addChild(world, stageLayer, fxLayer);
 const stage = new Stage(null, stageLayer);
+const pixelWorld = new PixelWorld(world, app);
 
 /* ---- 场景 ---- */
 function setBg(name) {
@@ -41,12 +58,13 @@ layout();
 /* ---- 主循环 ---- */
 app.ticker.add(t => {
   const dt = t.deltaMS;
+  const dtSec = dt / 1000;
   updateTweens(dt);
-  stage.update(dt / 1000);
-  if (sceneUpdater) sceneUpdater(dt / 1000);
+  stage.update(dtSec);
+  if (mode === 'map') pixelWorld.update(dtSec);
+  if (sceneUpdater && mode !== 'map') sceneUpdater(dtSec);
 });
 
-/* resize：重绘场景 + 重排立绘 */
 let resizeTimer = null;
 window.addEventListener('resize', () => {
   clearTimeout(resizeTimer);
@@ -57,14 +75,20 @@ window.addEventListener('resize', () => {
 });
 
 /* =====================================================
-   剧本引擎
+   剧本引擎（按当前分段）
 ===================================================== */
+const SECTION_BG = { village: 'hut', train: 'train', taxi: 'taxi', group: 'group' };
+
 function updateProgress() {
-  const pct = Math.round(curIdx / CHAPTER.length * 100);
+  const sec = SECTIONS[activeSection];
+  const pct = Math.round(curIdx / sec.length * 100);
   UI.setProgress(pct);
 }
 function saveState() {
-  localStorage.setItem('xhs_ch1', JSON.stringify({ idx: curIdx, entered: UI.getEntered() }));
+  localStorage.setItem('xhs_ch1', JSON.stringify({
+    v: 2, section: activeSection, idx: curIdx,
+    entered: UI.getEntered(), place: currentPlace
+  }));
 }
 function clearState() {
   localStorage.removeItem('xhs_ch1');
@@ -111,7 +135,6 @@ async function pushDialogue(id, text) {
   await waitAdvance();
 }
 
-/* 等待推进：手动点击 / 自动对话 */
 function waitAdvance(autoDelay) {
   return new Promise(res => {
     pendingMsg = { _next: res };
@@ -128,7 +151,8 @@ async function advance() {
   running = true;
   $('nextBtn').disabled = true;
 
-  const step = CHAPTER[curIdx];
+  const sec = SECTIONS[activeSection];
+  const step = sec[curIdx];
   if (!step) { running = false; return; }
   curIdx++;
   saveState();
@@ -143,8 +167,20 @@ async function advance() {
     case 'sys':    await UI.showSysTxt(step.d); break;
     case 'battle':
       await runBattle({ app, world, stageLayer, fxLayer, setBg, get currentBg() { return currentBg; } });
-      stage.clear();   // 清空回忆战立绘
+      stage.clear();
       break;
+    case 'endSection':
+      currentPlace = step.map;
+      saveState();
+      running = false;
+      if (step.next === 'map') {
+        await sleep(600);
+        showMap(currentPlace);
+      } else {
+        await sleep(600);
+        playSection(step.next);
+      }
+      return;
     case 'endChapter':
       UI.setNextBtn('', false);
       saveState();
@@ -155,7 +191,7 @@ async function advance() {
   }
   running = false;
 
-  const next = CHAPTER[curIdx];
+  const next = sec[curIdx];
   if (next && ['narr', 'act', 'tht', 'fx', 'sys'].includes(next.t)) {
     await sleep(240);
     advance();
@@ -171,7 +207,6 @@ async function advance() {
   autoAdvance();
 }
 
-/* 自动对话：空闲时自动推进 */
 function autoAdvance() {
   if (!autoPlay) return;
   setTimeout(() => {
@@ -191,7 +226,67 @@ function resolvePending() {
   return true;
 }
 
-/* ---- 自动对话开关 ---- */
+/* =====================================================
+   像素开放地图 + 自由行走
+===================================================== */
+function showMap(placeId) {
+  mode = 'map';
+  currentPlace = placeId;
+  stage.clear();
+  UI.hideDialogBar();
+  UI.setNextBtn('', false);
+  const m = MAPS[placeId];
+  pixelWorld.setOnTrigger(onMapTrigger);
+  pixelWorld.loadMap(m.rows, m.meta, m.spawn);
+  updateBanner();
+}
+
+/* 走到触发点：站台 → 火车段；出租车点 → 出租车段 */
+function onMapTrigger(type) {
+  if (type === 'S') travelSection('train');
+  else if (type === 'C') travelSection('taxi');
+}
+
+function travelSection(key) {
+  mode = 'travel';
+  updateBanner(`正在前往【${PLACES.find(p => p.id === (key === 'train' ? 'songshan' : 'group')).name}】 ……`);
+  pixelWorld.hide();
+  playSection(key);
+}
+
+function playSection(key) {
+  mode = 'story';
+  activeSection = key;
+  curIdx = 0;
+  pixelWorld.hide();
+  updateBanner();
+  if (!SECTIONS[key].some(s => s.bg)) setBg(SECTION_BG[key] || 'hut');
+  updateProgress();
+  UI.setNextBtn('开 始 ▸', true);
+  $('nextBtn').disabled = false;
+  advance();
+}
+
+function updateBanner(text) {
+  const b = $('mapBanner');
+  if (mode === 'map') {
+    const p = PLACES.find(x => x.id === currentPlace);
+    const hint = currentPlace === 'village'
+      ? '走到<b class="gold">站台</b>乘火车北上（也可以先进小屋看看）'
+      : '走到<b class="gold">出租车停靠点</b>，打车前往鹏展大厦';
+    b.innerHTML = `📍 <b>${p.name}</b>　—　WASD / 方向键 或 点击地面移动　·　${hint}`;
+    b.classList.add('on');
+  } else if (text) {
+    b.innerHTML = text;
+    b.classList.add('on');
+  } else {
+    b.classList.remove('on');
+  }
+}
+
+/* =====================================================
+   自动对话 / 按钮
+===================================================== */
 function toggleAuto() {
   autoPlay = !autoPlay;
   UI.setAutoVisual(autoPlay, autoPlay ? '⏸ 自动对话·已开启' : '⏩ 自动对话');
@@ -201,7 +296,6 @@ function toggleAuto() {
   }
 }
 $('autoBtn').onclick = toggleAuto;
-
 $('nextBtn').onclick = () => {
   UI.closeHistory();
   if (!resolvePending()) advance();
@@ -220,34 +314,42 @@ function checkSave() {
 
 function startGame(resume) {
   UI.hideTitle();
+  UI.hideEndScreen();
   if (resume) {
     try {
       const s = JSON.parse(localStorage.getItem('xhs_ch1'));
-      if (s) { curIdx = s.idx; UI.setEntered(s.entered || []); }
+      if (s && s.v === 2 && SECTIONS[s.section]) {
+        activeSection = s.section;
+        curIdx = s.idx;
+        currentPlace = s.place || 'village';
+        UI.setEntered(s.entered || []);
+        UI.renderAllChips();
+        /* 恢复场景背景 */
+        const sec = SECTIONS[activeSection];
+        for (let i = Math.max(0, curIdx - 1); i >= 0; i--) {
+          if (sec[i] && sec[i].bg) { setBg(sec[i].bg); break; }
+        }
+        playSection(activeSection, true);
+        return;
+      }
     } catch (e) { /* ignore */ }
   }
-  UI.renderAllChips();
-  /* 恢复当前场景背景 */
-  for (let i = Math.max(0, curIdx - 1); i >= 0; i--) {
-    if (CHAPTER[i] && CHAPTER[i].bg) { setBg(CHAPTER[i].bg); break; }
-  }
-  UI.setNextBtn('开 始 ▸', true);
-  $('nextBtn').disabled = false;
-  if (curIdx >= CHAPTER.length) { UI.showEndScreen(); return; }
-  advance();
+  fullReset();
 }
 
 function fullReset() {
   clearState();
+  activeSection = 'village';
   curIdx = 0;
+  currentPlace = 'village';
   UI.resetEntered();
   UI.history.length = 0;
   stage.clear();
-  UI.hideEndScreen();
+  pixelWorld.hide();
   UI.hideDialogBar();
   UI.hideActionBar();
   $('historyPanel').classList.remove('on');
-  startGame(false);
+  playSection('village');
 }
 
 $('btnStart').onclick = () => fullReset();
@@ -261,11 +363,35 @@ $('modal').onclick = e => { if (e.target === e.currentTarget) UI.closeModal(); }
 document.addEventListener('closemodal', () => UI.closeModal());
 $('historyBtn').onclick = () => UI.toggleHistory();
 
-/* 键盘 */
-window.onkeydown = e => {
+/* ---- 键盘：地图自由行走 + 剧情推进 ---- */
+window.addEventListener('keydown', e => {
+  if (mode === 'map') {
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'a', 'd', 'w', 's'].includes(e.key)) {
+      pixelWorld.keyDown(e.key);
+      e.preventDefault();
+    }
+    return;
+  }
   if (e.key === 'Enter' || e.key === ' ') {
     if (!resolvePending() && !running && $('nextBtn').style.display !== 'none') advance();
   }
+});
+window.addEventListener('keyup', e => {
+  pixelWorld.keyUp(e.key);
+});
+
+/* ---- 点击地面移动 ---- */
+app.canvas.addEventListener('pointerdown', e => {
+  if (mode !== 'map') return;
+  const rect = app.canvas.getBoundingClientRect();
+  pixelWorld.tap(e.clientX - rect.left, e.clientY - rect.top);
+});
+
+/* 调试钩子（测试/调试用） */
+window.__game = {
+  onMapTrigger, showMap, travelSection, playSection,
+  getState: () => ({ mode, currentPlace, activeSection, curIdx }),
+  getPlayer: () => pixelWorld.getPos()
 };
 
 checkSave();

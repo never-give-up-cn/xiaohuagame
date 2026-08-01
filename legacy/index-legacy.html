@@ -1,0 +1,1178 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>校花的贴身高手 · 第一章 神奇的任务</title>
+<style>
+/* ================= 全局 ================= */
+:root{
+  --gold:#f0c75e; --gold-dim:#b8923a;
+  --bg:#0c1220; --panel:rgba(17,25,45,.86); --panel2:rgba(24,34,60,.7);
+  --text:#e9e6df; --sub:#98a2b5;
+  --blue:#5aa7ff; --red:#ff6b6b; --green:#7ee0a3; --purple:#c9a7ff; --orange:#ffa94d;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  font-family:"Microsoft YaHei","PingFang SC","微软雅黑",sans-serif;
+  background:radial-gradient(900px 600px at 80% -10%, #1d2b4e 0%, transparent 60%), var(--bg);
+  color:var(--text); overflow:hidden; user-select:none;
+}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:
+    radial-gradient(1px 1px at 12% 22%, rgba(255,255,255,.4) 50%, transparent 51%),
+    radial-gradient(1px 1px at 32% 66%, rgba(255,255,255,.28) 50%, transparent 51%),
+    radial-gradient(2px 2px at 52% 18%, rgba(240,199,94,.35) 50%, transparent 51%),
+    radial-gradient(1px 1px at 71% 48%, rgba(255,255,255,.3) 50%, transparent 51%),
+    radial-gradient(1px 1px at 88% 72%, rgba(255,255,255,.35) 50%, transparent 51%),
+    radial-gradient(2px 2px at 42% 88%, rgba(90,167,255,.3) 50%, transparent 51%),
+    radial-gradient(1px 1px at 6% 82%, rgba(240,199,94,.3) 50%, transparent 51%);
+}
+#app{position:relative;z-index:1;height:100%;display:flex;flex-direction:column}
+
+/* ================= 顶部栏 ================= */
+header{flex:none;display:flex;align-items:center;justify-content:space-between;
+  padding:8px 16px;background:linear-gradient(180deg,rgba(10,15,30,.95),rgba(10,15,30,.55));
+  border-bottom:1px solid rgba(240,199,94,.25)}
+.chap-title{display:flex;align-items:center;gap:10px}
+.chap-title .book{font-size:15px;font-weight:700;color:var(--gold);letter-spacing:1px;
+  font-family:"KaiTi","楷体",serif}
+.chap-title .sep{width:1px;height:16px;background:rgba(240,199,94,.4)}
+.chap-title .chap{font-size:13px;color:var(--sub)}
+#progressWrap{display:flex;align-items:center;gap:8px}
+#progressWrap .ptext{font-size:11px;color:var(--sub)}
+#progressBar{width:110px;height:5px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
+#progressBar i{display:block;height:100%;width:0%;border-radius:3px;
+  background:linear-gradient(90deg,var(--gold-dim),var(--gold));transition:width .5s}
+#charBar{flex:none;display:flex;gap:8px;padding:6px 16px;overflow-x:auto;border-bottom:1px solid rgba(255,255,255,.06);
+  background:rgba(10,15,30,.4)}
+.chip{flex:none;display:flex;align-items:center;gap:6px;padding:4px 10px 4px 4px;border-radius:20px;
+  background:var(--panel);border:1px solid rgba(255,255,255,.1);cursor:pointer;transition:all .2s}
+.chip:hover{border-color:var(--gold);transform:translateY(-1px)}
+.chip .mini{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:11px;font-weight:700;color:#0c1220}
+.chip .nm{font-size:12px;color:var(--text)}
+.chip .lv{font-size:10px;color:var(--sub)}
+
+/* ================= 2D 游戏场景 ================= */
+main{flex:1;position:relative;overflow:hidden;min-height:0}
+#bgLayer{position:absolute;inset:0;transition:background 1s ease}
+#sceneDark{position:absolute;inset:0;background:rgba(4,6,12,.62);opacity:0;transition:opacity .6s;z-index:3}
+#sceneDark.on{opacity:1}
+#stage{position:absolute;inset:0;z-index:2;display:flex;align-items:flex-end;justify-content:center;gap:26px;padding:0 20px 20px}
+.slot{position:relative;width:210px;height:330px;display:flex;align-items:flex-end;justify-content:center}
+.slot:empty{width:0}
+#fxLayer{position:absolute;inset:0;z-index:4;display:flex;align-items:center;justify-content:center;pointer-events:none}
+#actionBar{position:absolute;z-index:5;left:50%;bottom:18%;transform:translateX(-50%) translateY(20px);
+  display:none;align-items:center;gap:10px;max-width:82%;padding:10px 22px;
+  background:rgba(20,16,6,.85);border:1px solid var(--gold-dim);border-radius:10px;
+  color:var(--gold);font-size:14.5px;line-height:1.8;font-style:italic;text-align:center;
+  box-shadow:0 6px 22px rgba(0,0,0,.55);animation:barIn .35s ease}
+#actionBar.on{display:flex}
+@keyframes barIn{from{opacity:0;transform:translateX(-50%) translateY(20px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
+
+/* ---- 背景：山村小屋 ---- */
+.bg-hut{background:
+  radial-gradient(circle at 18% 16%, rgba(255,214,140,.28) 0%, transparent 14%),
+  linear-gradient(180deg,#7d5c38 0%,#6a4c2e 45%,#58402a 100%)}
+.bg-hut::before{content:"";position:absolute;left:0;right:0;bottom:0;height:118px;
+  background:linear-gradient(180deg,#8f6f47,#6d5236);border-top:5px solid rgba(0,0,0,.25)}
+.bg-hut::after{content:"";position:absolute;top:34px;left:34px;width:128px;height:92px;
+  background:linear-gradient(135deg,#ffe3a3,#f5b06b);border:7px solid #4a3520;border-radius:5px;
+  box-shadow:inset 0 0 0 3px rgba(255,255,255,.25),0 6px 18px rgba(0,0,0,.35)}
+/* 挂饰 */
+.bg-hut .deco{position:absolute;top:60px;right:46px;width:64px;height:92px;
+  background:linear-gradient(180deg,#c0392b 0%,#c0392b 55%,#a93226 55%);border-radius:4px;
+  transform:rotate(4deg);box-shadow:0 4px 10px rgba(0,0,0,.3)}
+/* ---- 背景：火车车厢 ---- */
+.bg-train{background:linear-gradient(180deg,#2e3d4e 0%,#27333f 55%,#202a33 100%)}
+.bg-train::before{content:"";position:absolute;top:14px;left:0;right:0;height:150px;
+  background:linear-gradient(180deg,#151c26 0%,#10151d 100%);
+  border-bottom:9px solid #4a5a68;box-shadow:0 8px 26px rgba(0,0,0,.5)}
+.bg-train::after{content:"";position:absolute;top:22px;left:4%;right:4%;height:128px;
+  background:
+    radial-gradient(circle at 12% 40%, rgba(255,200,120,.7) 1.5px, transparent 2px),
+    radial-gradient(circle at 30% 62%, rgba(255,255,255,.5) 1px, transparent 2px),
+    radial-gradient(circle at 48% 32%, rgba(255,200,120,.6) 1.5px, transparent 2px),
+    radial-gradient(circle at 66% 70%, rgba(255,255,255,.45) 1px, transparent 2px),
+    radial-gradient(circle at 82% 38%, rgba(255,200,120,.6) 1.5px, transparent 2px),
+    radial-gradient(circle at 92% 66%, rgba(255,255,255,.5) 1px, transparent 2px),
+    linear-gradient(180deg,#0d141d 0%, #18212c 100%);
+  border:4px solid rgba(0,0,0,.4);border-radius:6px;
+  animation:nightLights 9s linear infinite}
+@keyframes nightLights{from{background-position:0 0}to{background-position:-240px 0}}
+.bg-train .seat{position:absolute;left:0;right:0;bottom:0;height:150px;
+  background:linear-gradient(180deg,#3d4c58,#2b3640);border-top:6px solid #57687a}
+.bg-train .seat::before{content:"";position:absolute;left:8%;width:150px;height:96px;top:-72px;
+  background:linear-gradient(180deg,#4d5f6e,#39454f);border-radius:12px 12px 0 0;box-shadow:0 4px 10px rgba(0,0,0,.35)}
+.bg-train .seat::after{content:"";position:absolute;right:8%;width:150px;height:96px;top:-72px;
+  background:linear-gradient(180deg,#4d5f6e,#39454f);border-radius:12px 12px 0 0;box-shadow:0 4px 10px rgba(0,0,0,.35)}
+/* ---- 背景：北非营地夜 ---- */
+.bg-africa{background:
+  radial-gradient(circle at 74% 14%, rgba(240,240,220,.85) 0%, rgba(240,240,220,.15) 12%, transparent 16%),
+  linear-gradient(180deg,#070b14 0%,#0c1320 55%,#131d2b 100%)}
+.bg-africa::before{content:"";position:absolute;left:10%;right:10%;bottom:0;height:74px;
+  background:linear-gradient(180deg,#1a2330,#0d1219);border-radius:50% 50% 0 0/100% 60% 0 0;
+  box-shadow:0 -6px 30px rgba(0,0,0,.6)}
+.bg-africa::after{content:"";position:absolute;left:8%;top:12%;width:46%;height:60%;
+  background:linear-gradient(135deg,#232f3f 0%,#141b26 60%);clip-path:polygon(0 100%,0 40%,18% 14%,40% 8%,58% 26%,78% 12%,100% 38%,100% 100%);
+  opacity:.5}
+.bg-africa .tent{position:absolute;right:9%;bottom:60px;width:190px;height:110px;
+  background:linear-gradient(180deg,#2c3747,#1a222e);clip-path:polygon(0 100%,50% 0,100% 100%);
+  box-shadow:0 8px 20px rgba(0,0,0,.5)}
+.bg-africa .fire{position:absolute;left:14%;bottom:80px;width:8px;height:34px;border-radius:4px;
+  background:linear-gradient(180deg,#ffb347,#ff7b2d);box-shadow:0 0 24px 10px rgba(255,150,60,.35);
+  animation:flicker 1.2s ease-in-out infinite}
+@keyframes flicker{0%,100%{opacity:1;transform:scaleY(1)}50%{opacity:.75;transform:scaleY(.85)}}
+
+/* ================= 立绘 ================= */
+.chr{position:relative;width:172px;height:300px;transition:transform .45s ease,opacity .45s ease;
+  filter:drop-shadow(0 10px 14px rgba(0,0,0,.45));animation:chrIn .5s ease}
+@keyframes chrIn{from{opacity:0;transform:translateY(46px)}to{opacity:1;transform:none}}
+.chr.enter{animation:chrIn .5s ease}
+.chr .head{position:absolute;top:4px;left:50%;transform:translateX(-50%);width:82px;height:82px;border-radius:50%;
+  background:var(--skin);z-index:3;box-shadow:inset -8px -6px 14px rgba(0,0,0,.12)}
+.chr .hair{position:absolute;top:-2px;left:50%;transform:translateX(-50%);width:92px;height:52px;
+  background:var(--hair);border-radius:52% 52% 16% 16%;z-index:4}
+.chr .hair.back{top:4px;height:78px;border-radius:46px;z-index:1;opacity:.9}
+.chr .eyeL,.chr .eyeR{position:absolute;top:38px;width:7px;height:9px;background:#191919;border-radius:50%;z-index:5}
+.chr .eyeL{left:calc(50% - 20px)} .chr .eyeR{left:calc(50% + 13px)}
+.chr .mouth{position:absolute;top:58px;left:50%;transform:translateX(-50%);width:16px;height:5px;
+  background:#a05a4a;border-radius:0 0 10px 10px;z-index:5;transition:all .15s}
+.chr.speaking .mouth{height:9px;width:12px}
+.chr .glasses{position:absolute;top:33px;left:50%;transform:translateX(-50%);width:58px;height:22px;z-index:6;
+  border:3px solid #2a2a2a;border-radius:8px}
+.chr .glasses::after{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:3px;height:14px;background:#2a2a2a}
+.chr .bandana{position:absolute;top:6px;left:50%;transform:translateX(-50%);width:96px;height:30px;
+  background:#5a4a3a;border-radius:6px;z-index:6}
+.chr .body{position:absolute;top:86px;left:50%;transform:translateX(-50%);width:128px;height:128px;
+  background:var(--shirt);border-radius:26px 26px 12px 12px;z-index:2;
+  box-shadow:inset -10px -8px 16px rgba(0,0,0,.14)}
+.chr .collar{position:absolute;top:88px;left:50%;transform:translateX(-50%);width:34px;height:20px;z-index:3;
+  background:var(--skin);border-radius:0 0 12px 12px}
+.chr .armL,.chr .armR{position:absolute;top:92px;width:30px;height:106px;background:var(--shirt);
+  border-radius:14px;z-index:1;box-shadow:inset 0 -8px 10px rgba(0,0,0,.12)}
+.chr .armL{left:calc(50% - 74px);transform:rotate(6deg)}
+.chr .armR{right:calc(50% - 74px);transform:rotate(-6deg)}
+.chr .armL::after,.chr .armR::after{content:"";position:absolute;bottom:-4px;left:2px;width:26px;height:18px;
+  background:var(--skin);border-radius:12px}
+.chr .legL,.chr .legR{position:absolute;top:210px;width:44px;height:86px;background:var(--pants);
+  border-radius:0 0 12px 12px;z-index:0;box-shadow:inset -8px 0 10px rgba(0,0,0,.12)}
+.chr .legL{left:calc(50% - 47px)} .chr .legR{left:calc(50% + 3px)}
+.chr .nameTag{position:absolute;bottom:-2px;left:50%;transform:translateX(-50%);z-index:7;
+  padding:2px 14px;border-radius:10px;font-size:12.5px;font-weight:700;white-space:nowrap;
+  background:rgba(8,12,22,.8);border:1px solid rgba(255,255,255,.18);letter-spacing:1px}
+.chr.dim{filter:brightness(.5) saturate(.7);transform:scale(.94) translateY(6px)}
+.chr.speaking{transform:translateY(-3px)}
+.chr.speaking .head{animation:speakBob .85s ease-in-out infinite}
+@keyframes speakBob{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-6px)}}
+.chr.gone{opacity:0;transform:translateY(40px)}
+
+/* ================= 对话条（RPG 风格） ================= */
+#dialogBar{flex:none;margin:0 16px 10px;padding:13px 18px;min-height:92px;
+  background:linear-gradient(180deg,rgba(22,30,52,.96),rgba(12,18,34,.97));
+  border:1px solid rgba(240,199,94,.32);border-radius:14px;
+  display:flex;gap:14px;align-items:center;
+  box-shadow:0 8px 30px rgba(0,0,0,.55);z-index:6;position:relative}
+#dAvatar{flex:none;width:54px;height:54px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;font-size:23px;font-weight:900;color:#0c1220;
+  box-shadow:0 0 0 2px rgba(255,255,255,.15);transition:all .3s}
+#dBody{flex:1;min-width:0}
+#dName{display:flex;align-items:baseline;gap:8px;font-size:14px;font-weight:800;margin-bottom:3px}
+#dName .role{font-size:11px;color:var(--sub);font-weight:400}
+#dText{font-size:15.5px;line-height:1.7;min-height:26px;word-break:break-word}
+#dText .caret{display:inline-block;width:8px;height:17px;background:var(--gold);vertical-align:-2px;
+  margin-left:2px;animation:blink .8s steps(1) infinite;border-radius:1px}
+@keyframes blink{50%{opacity:0}}
+#dialogBar.tht{border-color:rgba(201,167,255,.4)}
+#dialogBar.tht #dAvatar{background:rgba(201,167,255,.16);color:var(--purple);font-size:19px}
+#dialogBar.tht #dText{color:#d9c6ff;font-style:italic}
+#dialogBar.hide{display:none}
+
+/* ---- 旁白/特效层 ---- */
+#fxLayer .narrTxt{max-width:88%;text-align:center;color:var(--sub);font-size:14.5px;line-height:2;
+  letter-spacing:2px;animation:fxFade .6s ease;margin-bottom:-8%}
+#fxLayer .narrTxt .dv{display:block;color:var(--gold-dim);font-size:13px;letter-spacing:8px;margin-bottom:8px}
+#fxLayer .bigTxt{font-size:30px;font-weight:900;color:var(--gold);letter-spacing:10px;
+  font-family:"KaiTi","楷体",serif;text-shadow:0 0 26px rgba(240,199,94,.85),0 0 70px rgba(240,199,94,.4);
+  animation:fxPop .5s ease;margin-bottom:-8%}
+@keyframes fxPop{0%{transform:scale(.3);opacity:0}70%{transform:scale(1.12)}100%{transform:scale(1);opacity:1}}
+#fxLayer .sysTxt{color:var(--green);font-size:14px;letter-spacing:2px;margin-bottom:-6%;
+  animation:fxFade .5s ease}
+@keyframes fxFade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* ---- 对话记录面板 ---- */
+#historyBtn{position:absolute;z-index:6;top:10px;right:12px;width:38px;height:38px;border-radius:50%;
+  background:rgba(12,18,34,.85);border:1px solid rgba(240,199,94,.4);color:var(--gold);font-size:16px;
+  cursor:pointer;transition:all .2s;font-family:inherit}
+#historyBtn:hover{background:rgba(240,199,94,.15);transform:scale(1.06)}
+#historyPanel{position:absolute;z-index:6;top:54px;right:12px;width:min(330px,86vw);max-height:58%;
+  overflow-y:auto;background:rgba(10,15,28,.94);border:1px solid rgba(240,199,94,.3);border-radius:12px;
+  padding:12px 14px;display:none;box-shadow:0 10px 34px rgba(0,0,0,.6)}
+#historyPanel.on{display:block}
+#historyPanel .h-msg{font-size:13px;line-height:1.65;padding:5px 0;border-bottom:1px dashed rgba(255,255,255,.07)}
+#historyPanel .h-msg b{font-size:12px}
+#historyPanel .h-msg .h-tht{color:#c9a7ff;font-style:italic}
+#historyPanel .h-msg .h-act{color:var(--gold);font-style:italic}
+#historyPanel .h-msg .h-narr{color:var(--sub);text-align:center}
+#historyPanel .h-empty{color:var(--sub);text-align:center;padding:16px 0;font-size:13px}
+
+/* ================= 底部控制 ================= */
+footer{flex:none;padding:0 16px 14px;display:flex;justify-content:center}
+#footerBar{display:flex;align-items:center;gap:12px}
+#autoBtn{padding:10px 20px;font-size:13px;letter-spacing:2px;border-radius:24px;cursor:pointer;font-family:inherit;
+  background:transparent;border:1px solid rgba(255,255,255,.28);color:var(--sub);transition:all .25s;white-space:nowrap}
+#autoBtn:hover{border-color:var(--gold);color:var(--gold)}
+#autoBtn.on{background:linear-gradient(135deg,#f7d476,#d4af37);color:#241a05;border-color:transparent;
+  font-weight:700;box-shadow:0 3px 14px rgba(240,199,94,.45)}
+#nextBtn{min-width:190px;padding:12px 36px;font-size:16px;font-weight:700;letter-spacing:4px;
+  background:linear-gradient(135deg,#f7d476,#d4af37);color:#241a05;border:none;border-radius:28px;
+  cursor:pointer;box-shadow:0 4px 18px rgba(240,199,94,.35);transition:all .2s;font-family:inherit}
+#nextBtn:hover{transform:translateY(-2px);box-shadow:0 6px 26px rgba(240,199,94,.5)}
+#nextBtn:active{transform:scale(.97)}
+#nextBtn:disabled{opacity:.35;cursor:default;transform:none;box-shadow:none}
+
+/* ================= 开场画面 ================= */
+#titleScreen{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:radial-gradient(700px 500px at 50% 30%, #1b2a4d 0%, #0a0f1e 70%);text-align:center;padding:24px}
+#titleScreen .t1{font-size:38px;font-weight:900;letter-spacing:10px;color:var(--gold);
+  font-family:"KaiTi","楷体",serif;text-shadow:0 0 30px rgba(240,199,94,.6);animation:fadeUp .8s ease}
+#titleScreen .t2{margin-top:10px;font-size:16px;letter-spacing:6px;color:var(--sub);animation:fadeUp 1s ease}
+#titleScreen .intro{margin-top:34px;max-width:560px;font-size:14px;line-height:2.1;color:var(--text);
+  background:var(--panel);border:1px solid rgba(240,199,94,.25);border-radius:12px;padding:20px 26px;animation:fadeUp 1.2s ease}
+#titleScreen .intro .line{color:var(--gold-dim)}
+#titleScreen .btns{margin-top:34px;display:flex;gap:16px;flex-wrap:wrap;justify-content:center;animation:fadeUp 1.4s ease}
+.btnGold{padding:13px 44px;font-size:16px;font-weight:700;letter-spacing:5px;color:#241a05;border:none;border-radius:28px;
+  cursor:pointer;font-family:inherit;background:linear-gradient(135deg,#f7d476,#d4af37);
+  box-shadow:0 4px 18px rgba(240,199,94,.35);transition:all .2s}
+.btnGold:hover{transform:translateY(-2px)}
+.btnGhost{padding:13px 34px;font-size:14px;letter-spacing:2px;color:var(--sub);background:transparent;
+  border:1px solid rgba(255,255,255,.25);border-radius:28px;cursor:pointer;font-family:inherit;transition:all .2s}
+.btnGhost:hover{border-color:var(--gold);color:var(--gold)}
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+
+/* ================= 战斗界面 ================= */
+#battleView{position:fixed;inset:0;z-index:40;display:none;flex-direction:column;
+  background:radial-gradient(900px 600px at 50% 20%, #231a12 0%, #0b0a0f 70%)}
+#battleView.on{display:flex}
+#battleTop{padding:10px 16px;text-align:center;border-bottom:1px solid rgba(240,199,94,.2);font-size:13px;color:var(--gold);
+  letter-spacing:3px;font-family:"KaiTi","楷体",serif}
+#battleStage{flex:none;display:flex;align-items:center;justify-content:center;gap:6vw;padding:22px 20px 8px}
+.fighter{width:150px;text-align:center}
+.fighter .portrait{width:92px;height:92px;margin:0 auto;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:38px;font-weight:900;color:#0c1220;position:relative;box-shadow:0 6px 24px rgba(0,0,0,.5)}
+.fighter .name{margin-top:9px;font-size:15px;font-weight:700}
+.fighter .rank{font-size:11px;color:var(--sub);margin-top:2px}
+.fighter .barWrap{margin-top:8px}
+.fighter .bar{height:9px;border-radius:5px;background:rgba(255,255,255,.1);overflow:hidden;position:relative;margin-top:4px}
+.fighter .bar i{display:block;height:100%;border-radius:5px;transition:width .5s ease;background:linear-gradient(90deg,#2ecc71,#7ee0a3)}
+.fighter.enemy .bar i{background:linear-gradient(90deg,#e74c3c,#ff6b6b)}
+.fighter .bar .lbl{position:absolute;left:6px;top:50%;transform:translateY(-50%);font-size:8.5px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.fighter .hitshake{animation:hit .4s ease}
+@keyframes hit{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(3px)}}
+#vs{font-size:22px;font-weight:900;color:var(--red);text-shadow:0 0 16px rgba(255,107,107,.6);letter-spacing:2px;
+  font-family:"KaiTi","楷体",serif;animation:vsPulse 1.2s ease-in-out infinite}
+@keyframes vsPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.18)}}
+.dmgNum{position:absolute;font-weight:900;font-size:24px;color:#fff;text-shadow:0 0 12px rgba(255,255,255,.7);
+  left:50%;top:6px;transform:translateX(-50%);animation:dmgFloat 1s ease forwards;pointer-events:none;z-index:5}
+.dmgNum.crit{color:var(--gold);font-size:30px;text-shadow:0 0 18px rgba(240,199,94,.9)}
+@keyframes dmgFloat{0%{opacity:0;transform:translateX(-50%) translateY(0) scale(.6)}20%{opacity:1}100%{opacity:0;transform:translateX(-50%) translateY(-56px) scale(1.25)}}
+#battleLog{flex:1;overflow-y:auto;padding:14px 22px;background:rgba(0,0,0,.35);border-top:1px solid rgba(255,255,255,.06);
+  border-bottom:1px solid rgba(255,255,255,.06)}
+#battleLog .bt-msg{margin-bottom:10px;font-size:14px;line-height:1.7;animation:msgIn .3s ease}
+@keyframes msgIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+#battleLog .bt-thought{color:#c9a7ff;font-style:italic}
+#battleLog .bt-thought .w{color:#7a5fa8;font-size:11px;margin-right:5px}
+#battleLog .bt-dlg .w{font-weight:700;font-size:12.5px;margin-right:6px}
+#battleLog .bt-action{color:var(--gold);font-style:italic;font-size:13.5px}
+#battleLog .bt-sys{color:var(--green);font-size:13px;text-align:center}
+#battleMsg{text-align:center;padding:4px 0 10px;font-size:13px;color:var(--gold);letter-spacing:2px;min-height:24px}
+
+/* ================= 角色详情弹窗 ================= */
+#modal{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;
+  background:rgba(5,8,16,.75)}
+#modal.on{display:flex}
+#modal .card{width:min(460px,92vw);max-height:86vh;overflow-y:auto;background:linear-gradient(160deg,#17233f,#10172b);
+  border:1px solid rgba(240,199,94,.35);border-radius:16px;padding:24px;animation:cardIn .3s ease;position:relative}
+@keyframes cardIn{from{opacity:0;transform:scale(.92) translateY(16px)}to{opacity:1;transform:none}}
+#modal .card::-webkit-scrollbar{width:5px}
+#modal .card::-webkit-scrollbar-thumb{background:rgba(240,199,94,.3);border-radius:3px}
+#modal .mClose{position:absolute;top:12px;right:14px;width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,255,255,.2);
+  background:transparent;color:var(--sub);font-size:15px;cursor:pointer;transition:all .2s;font-family:inherit}
+#modal .mClose:hover{color:var(--gold);border-color:var(--gold)}
+#modal .mHead{display:flex;align-items:center;gap:14px;margin-bottom:16px}
+#modal .mAva{width:70px;height:70px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:30px;font-weight:900;color:#0c1220;flex:none}
+#modal .mName{font-size:22px;font-weight:800;font-family:"KaiTi","楷体",serif}
+#modal .mTag{display:inline-block;margin-top:5px;font-size:11.5px;padding:2px 10px;border-radius:10px;margin-right:6px}
+#modal .mRow{display:flex;justify-content:space-between;font-size:13.5px;padding:7px 0;border-bottom:1px dashed rgba(255,255,255,.09)}
+#modal .mRow .k{color:var(--sub);flex:none}
+#modal .mRow .v{text-align:right;line-height:1.5}
+#modal .mSec{margin-top:14px}
+#modal .mSec h4{font-size:13px;color:var(--gold);letter-spacing:2px;margin-bottom:8px;font-family:"KaiTi","楷体",serif}
+#modal .mSec p{font-size:13px;line-height:1.85;color:var(--text);opacity:.92}
+.statBar{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+.statBar .sk{width:56px;font-size:12px;color:var(--sub);flex:none}
+.statBar .tr{flex:1;height:7px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden}
+.statBar .tr i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,var(--gold-dim),var(--gold))}
+.statBar .sv{width:34px;font-size:11.5px;color:var(--gold);text-align:right;flex:none}
+.skillChip{display:inline-block;font-size:12px;padding:3px 10px;border-radius:12px;margin:0 6px 6px 0;
+  background:rgba(240,199,94,.12);border:1px solid rgba(240,199,94,.35);color:var(--gold)}
+
+/* ================= 章节结束·名册 ================= */
+#endScreen{position:fixed;inset:0;z-index:50;display:none;flex-direction:column;align-items:center;
+  background:radial-gradient(700px 500px at 50% 20%, #1b2a4d 0%, #0a0f1e 75%);overflow-y:auto;padding:40px 20px}
+#endScreen.on{display:flex}
+#endScreen .eTitle{font-size:30px;font-weight:900;color:var(--gold);letter-spacing:8px;font-family:"KaiTi","楷体",serif;
+  text-shadow:0 0 24px rgba(240,199,94,.5)}
+#endScreen .eSub{margin-top:8px;color:var(--sub);font-size:14px;letter-spacing:3px}
+#roster{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px;width:min(900px,94vw);margin-top:30px}
+.rosterCard{background:var(--panel);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:18px;cursor:pointer;
+  transition:all .22s;position:relative;overflow:hidden}
+.rosterCard:hover{transform:translateY(-4px);border-color:var(--gold);box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.rosterCard .rAva{width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:24px;font-weight:900;color:#0c1220;margin-bottom:10px}
+.rosterCard .rName{font-size:17px;font-weight:800}
+.rosterCard .rJob{font-size:12px;color:var(--sub);margin-top:3px}
+.rosterCard .rLv{display:inline-block;margin-top:9px;font-size:12px;font-weight:700;padding:3px 12px;border-radius:12px}
+.rosterCard .rHint{font-size:11px;color:var(--gold-dim);margin-top:11px;opacity:.85}
+#endBtns{margin-top:34px;display:flex;gap:14px;flex-wrap:wrap;justify-content:center;padding-bottom:40px}
+#previewBox{margin-top:26px;width:min(680px,92vw);background:var(--panel);border:1px solid rgba(240,199,94,.22);
+  border-radius:12px;padding:18px 24px;font-size:13.5px;line-height:2;color:var(--sub)}
+#previewBox b{color:var(--gold);font-weight:700}
+
+@media(max-width:640px){
+  .chr{transform:scale(.82);transform-origin:bottom center}
+  .slot{width:150px;height:280px}
+  #dialogBar{padding:10px 12px;min-height:80px;margin:0 10px 8px}
+  #dText{font-size:14px}
+  #dAvatar{width:46px;height:46px;font-size:19px}
+  #titleScreen .t1{font-size:28px;letter-spacing:6px}
+  #nextBtn{min-width:150px;padding:11px 22px;font-size:14px}
+  #autoBtn{padding:9px 14px;font-size:12px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <header>
+    <div class="chap-title">
+      <span class="book">《校花的贴身高手》</span>
+      <span class="sep"></span>
+      <span class="chap" id="chapLabel">第一章 · 神奇的任务</span>
+    </div>
+    <div id="progressWrap">
+      <span class="ptext" id="progressText">0%</span>
+      <div id="progressBar"><i id="progressFill"></i></div>
+    </div>
+  </header>
+
+  <div id="charBar"></div>
+
+  <!-- 2D 游戏场景 -->
+  <main id="gameArea">
+    <div class="bg-hut" id="bgLayer"></div>
+    <div id="sceneDark"></div>
+    <div id="stage">
+      <div class="slot" id="slotL"></div>
+      <div class="slot" id="slotR"></div>
+    </div>
+    <div id="fxLayer"></div>
+    <div id="actionBar"></div>
+    <button id="historyBtn" title="对话记录">📜</button>
+    <div id="historyPanel"><div class="h-empty">（对话记录将显示在这里）</div></div>
+  </main>
+
+  <!-- RPG 对话条 -->
+  <div id="dialogBar" class="hide">
+    <div id="dAvatar"></div>
+    <div id="dBody">
+      <div id="dName"></div>
+      <div id="dText"></div>
+    </div>
+  </div>
+
+  <footer>
+    <div id="footerBar">
+      <button id="autoBtn" title="开启后对话自动播放，无需点击">⏩ 自动对话</button>
+      <button id="nextBtn">继 续 ▸</button>
+    </div>
+  </footer>
+</div>
+
+<!-- 开场 -->
+<div id="titleScreen">
+  <div class="t1">校花的贴身高手</div>
+  <div class="t2">第一章 · 神奇的任务</div>
+  <div class="intro">
+    <span class="line">——内容简介——</span><br>
+    一个大山里走出来的绝世高手，一块能预知未来的神秘玉佩……<br>
+    林逸是一名普通学生，不过，他还身负另外一个重任，那就是追校花！<br>
+    而且还是奉校花老爸之命！<br>
+    <span style="color:#5a7a9a">话虽如此——一切，都要从村口那个抠门的老头子说起……</span>
+  </div>
+  <div class="btns">
+    <button class="btnGold" id="btnStart">开 始 游 戏</button>
+    <button class="btnGhost" id="btnContinue" style="display:none">继续上次进度</button>
+    <button class="btnGhost" id="btnReset" style="display:none">重新开始</button>
+  </div>
+</div>
+
+<!-- 战斗 -->
+<div id="battleView">
+  <div id="battleTop">⚔ 北非 · 暗夜营地 —— 回忆之战</div>
+  <div id="battleStage">
+    <div class="fighter" id="fPlayer">
+      <div class="portrait" id="pPortrait"></div>
+      <div class="name" id="pName"></div>
+      <div class="rank" id="pRank"></div>
+      <div class="barWrap">
+        <div class="bar"><i id="pHp"></i><span class="lbl" id="pHpLbl"></span></div>
+      </div>
+    </div>
+    <div id="vs">VS</div>
+    <div class="fighter enemy" id="fEnemy">
+      <div class="portrait" id="ePortrait"></div>
+      <div class="name" id="eName"></div>
+      <div class="rank" id="eRank"></div>
+      <div class="barWrap">
+        <div class="bar"><i id="eHp"></i><span class="lbl" id="eHpLbl"></span></div>
+      </div>
+    </div>
+  </div>
+  <div id="battleMsg"></div>
+  <div id="battleLog"></div>
+</div>
+
+<!-- 角色详情弹窗 -->
+<div id="modal"><div class="card" id="modalCard"></div></div>
+
+<!-- 章节结束 -->
+<div id="endScreen">
+  <div class="eTitle">—— 第一章 · 完 ——</div>
+  <div class="eSub">登场人物 · 修为名册</div>
+  <div id="roster"></div>
+  <div id="previewBox">
+    <b>下章预告 · 第二章《骗局》：</b><br>
+    火车上，三个骗子正盘算着如何吞下"四万九"……<br>
+    而那个穿得土里土气的年轻人，嘴角微微勾起——<br>
+    "小爷我正闲得无聊呢。"
+  </div>
+  <div id="endBtns">
+    <button class="btnGold" id="btnReplay">重 玩 本 章</button>
+    <button class="btnGhost" id="btnBackTitle">返回标题</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* =====================================================
+   数据区：角色 / 剧本 / 战斗
+===================================================== */
+const sleep = ms => new Promise(r=>setTimeout(r,ms));
+
+/* ---- 修仙境界配色 ---- */
+const RANK_COLOR = {凡:"#9aa0a6",炼气:"#7ee0a3",筑基:"#5aa7ff",金丹:"#c9a7ff",元婴:"#f0c75e",未知:"#ff6b6b"};
+
+/* ---- 角色档案（含 2D 立绘配色） ---- */
+const CHARACTERS = {
+  linYi:{
+    name:"林逸", char:"逸", color:"#5aa7ff", role:"主角",
+    job:"都市修仙者 · 杀手（预备学生）", level:"炼气期 · 九层（大圆满）", rankColor:"炼气",
+    faction:"林老头门下 · 独行", weapon:"一双铁拳（兵刃：无）",
+    skin:"#f2c79e", hair:"#2f2f2f", shirt:"#f2ecdf", pants:"#c9a86a",
+    stats:{武力:92,医术:88,学识:90,身法:94,灵根:85},
+    skills:["御气诀·炉火纯青","瞬步·残影","妙手医经·正宗","鹰眼·入微","易容术"],
+    story:"三岁被林老头从垃圾堆里捡回，十五载苦修，功夫与学识俱臻上乘——放古代，那是文武双全的双榜状元。",
+    status:"内息刻意压制中，返璞归真。",
+    secret:"贴身佩着一块神秘玉佩，触之温热，似有未解之谜……",
+    battleData:{hp:100,atk:[12,18]}
+  },
+  linOld:{
+    name:"林老头", char:"老", color:"#d4a35f", role:"亦师亦父",
+    job:"隐世高人 · 任务掮客", level:"？？？ 深不可测", rankColor:"未知",
+    faction:"山村 · 村头王寡妇小吃部的常客", weapon:"一副干瘦身板（足矣）",
+    skin:"#d9a878", hair:"#cfcfcf", shirt:"#6b5537", pants:"#4a3b28",
+    stats:{武力:99,医术:95,学识:93,身法:90,灵根:95},
+    skills:["不可观测的修为","御气诀·超越圆满","铁算盘·克扣酬劳","茴香豆神功"],
+    story:"收养林逸十五年，供吃供喝供读书，专挑九死一生的极品任务接单。每次陪林逸练功都“留一手”——可林逸每升一个档次，他也悄悄升一个档次。",
+    status:"盘腿坐在炕上，磕着茴香豆，眼皮都不抬。",
+    secret:"这次的大任务，真有那么简单么？嘴角那一丝奸笑……"
+  },
+  mazi:{
+    name:"麻子脸", char:"麻", color:"#c07b6b", role:"路人 · 骗子（甲方）",
+    job:"职业骗子（抛饵位）", level:"凡人 · 骗术入门", rankColor:"凡",
+    faction:"火车三骗组", weapon:"一罐可乐 + 一个拉环",
+    skin:"#eebd8f", hair:"#3a3a3a", shirt:"#8a6a4a", pants:"#4a4a52",
+    stats:{武力:30,骗术:45,胆量:35,演技:60,嗓门:55},
+    skills:["中奖神棍戏·入门","哭穷大法","见风使舵"],
+    story:"火车上扮演“倒霉的失主”，负责抛出那个“价值十万”的拉环。",
+    status:"与小平头、眼镜男同伙，装作互不相识。"
+  },
+  pingtou:{
+    name:"小平头", char:"平", color:"#7f8fa6", role:"路人 · 骗子（乙方）",
+    job:"职业骗子（捡漏位）", level:"凡人 · 骗术入门", rankColor:"凡",
+    faction:"火车三骗组", weapon:"一张利嘴",
+    skin:"#eebd8f", hair:"#202020", shirt:"#5a7a8a", pants:"#3a3a44",
+    stats:{武力:38,骗术:48,胆量:42,演技:58,嗓门:62},
+    skills:["中奖神棍戏·入门","凶神恶煞","颠倒黑白"],
+    story:"扮演“捡到拉环的幸运儿”，负责制造矛盾、逼真演出。",
+    status:"把拉环死死攥在手心，寸步不让。"
+  },
+  yanjing:{
+    name:"眼镜男", char:"镜", color:"#8b9dc3", role:"路人 · 骗子（托儿）",
+    job:"职业骗子 · 团伙首脑", level:"凡人 · 骗术精通", rankColor:"凡",
+    faction:"火车三骗组（幕后主使）", weapon:"一副眼镜 + 一肚子坏水",
+    skin:"#f0cdad", hair:"#2a2a2a", shirt:"#4a6a8a", pants:"#3a3a4a", glasses:true,
+    stats:{武力:25,骗术:78,胆量:40,演技:82,口才:85},
+    skills:["中奖神棍戏·精通","大学教授扮演术","六万换八万的账目魔术"],
+    story:"自称大学老师，负责“评理”和“出主意”，实为团伙大脑。目标：找个冤大头掏钱买下假拉环。",
+    status:"镜片后的眼睛滴溜溜转，锁定了穿得最土的那位。"
+  },
+  heimamba:{
+    name:"黑曼巴", char:"蟒", color:"#3f2d1e", role:"敌方 · 精英",
+    job:"北非佣兵 · 贴身护卫", level:"炼气期 · 三层", rankColor:"炼气",
+    faction:"北非佣兵团", weapon:"战术匕首 · 制式步枪",
+    skin:"#8a6a4a", hair:"#1a1a1a", shirt:"#3d3d30", pants:"#2a2a22", bandana:true,
+    stats:{武力:70,枪法:75,警觉:65,耐力:60,煞气:80},
+    skills:["匕首突刺","暗夜扑杀","枪械速射"],
+    story:"任务目标身边的最后一道防线，自诩“北非没有我杀不了的人”。",
+    status:"守在营地暗哨，嗅到了一丝陌生的气息。",
+    secret:"他并不知道，自己面对的是怎样一个怪物。",
+    battleData:{hp:64,atk:[9,13]}
+  }
+};
+
+/* ---- 第一章 剧本 ---- */
+const CHAPTER = [
+  {t:"narr", d:"—— 第一章 · 神奇的任务 ——", div:true, bg:"hut", big:true},
+  {t:"narr", d:"华夏 · 深山村落。小屋的土炕上，林老头盘腿而坐，面前摆着一碟茴香豆。", bg:"hut"},
+
+  {t:"dlg", who:"linOld", d:"这是你去北非的酬劳。"},
+  {t:"act", d:"林老头从一块包裹得严严实实的破布里，小心翼翼地拿出两张皱皱巴巴的百元大钞，递给了在一旁眼巴巴看着他的林逸。"},
+  {t:"tht", who:"linYi", d:"妈拉个X的！任务那么危险，敌人那么强大，委托人获利那么丰厚——到头来，就这两百块？！每次都是九死一生，拿到手的却是五十、一百……这还好，还有三块两块的时候！"},
+  {t:"act", d:"林逸接过自己用生命换来的二百块钱，指尖微微用力，恨不能把它捏碎了！"},
+  {t:"dlg", who:"linYi", d:"老头子，你不会是耍我吧？二百块？我很怀疑你是不是在克扣我的酬劳！"},
+  {t:"dlg", who:"linOld", d:"有钱拿就不错了，你以为现在的钱是这么好赚的？怎么？不想要？不想要就还给我，我好久没去村头王寡妇家的小吃部打牙祭了！"},
+  {t:"tht", who:"linYi", d:"我很想狂揍眼前这个瘦干瘪的老头一顿……但我更知道，动手的结果是被揍。这老东西的功夫，从来都是跟着我一起“涨”的。十五年，一次都没赢过。"},
+  {t:"tht", who:"linYi", d:"这老东西真没钱，还是在装穷？可他穿得比我还破，吃得比我还差……难道是我太高估那些任务的酬金了？"},
+
+  {t:"act", d:"林老头眼皮都不抬一下，盘腿坐在炕上，吧唧吧唧地磕着面前的茴香豆。"},
+  {t:"dlg", who:"linOld", d:"好了，这些年你也历练得差不多了。那一件大事，也差不多是时候了。"},
+  {t:"dlg", who:"linOld", d:"这个任务你做好了——一辈子，就不愁吃喝了！"},
+  {t:"dlg", who:"linYi", d:"真的假的？！"},
+  {t:"dlg", who:"linOld", d:"我什么时候骗过你？你去不去？不去我换人了！"},
+  {t:"tht", who:"linYi", d:"一个任务能吃一辈子？傻子才不去！就算是龙潭虎穴……拼了也值！"},
+  {t:"dlg", who:"linYi", d:"去，我当然去！"},
+  {t:"dlg", who:"linOld", d:"恩，那你去吧。你去松山市，鹏展集团，找一个叫楚鹏展的人，他会告诉你接下来要做什么。"},
+  {t:"act", d:"林老头的嘴角，划过一丝不易察觉的奸笑。"},
+  {t:"dlg", who:"linOld", d:"不过你可要想好了——一旦接下了这个任务，就一定要做下去，中途可不能退出！"},
+  {t:"dlg", who:"linYi", d:"为什么？有危险还不让人跑路啊？"},
+  {t:"dlg", who:"linOld", d:"小逸啊，老子养了你十五年，供你吃，供你喝，给你买笔记本电脑，给你买3G网卡……让你做点儿事你就这么多问题，你别逼我！"},
+  {t:"dlg", who:"linYi", d:"靠！前三年你养我，六岁开始就是我做饭，我劈柴，我编草鞋赚钱养你——你也别逼我！"},
+  {t:"dlg", who:"linOld", d:"你半夜偷摸用电脑看黄片，别以为我不知道！你还对着电脑……"},
+  {t:"act", d:"林逸老脸一红，只觉天灵盖被雷劈过——自己做得这么隐秘的事，居然都被这老东西察觉了！"},
+  {t:"tht", who:"linYi", d:"再让他说下去，指不定会抖出什么少儿不宜的画面来……认栽！"},
+  {t:"dlg", who:"linYi", d:"好吧……我去……我不跑路，行了吧？！"},
+
+  {t:"narr", d:"于是在林老头的威逼加利诱之下，林逸背上了行囊，踏上了北上的火车，直奔千里之外的松山市。", div:true, bg:"train"},
+  {t:"act", d:"绿皮火车咣当咣当地晃着。林逸望着窗外飞掠而过的田野，思绪飘回了半个月前——北非，那片暗无天日的沙漠。"},
+
+  /* —— 回忆战斗（全自动演出） —— */
+  {t:"narr", d:"【回忆 · 北非暗夜营地】三天前，林逸潜入佣兵头目的老巢，执行暗杀任务。而挡在面前的，是佣兵界小有名气的狠角色——黑曼巴。", div:true, bg:"africa"},
+  {t:"dlg", who:"heimamba", d:"哪来的老鼠？敢闯营地，活腻了！"},
+  {t:"tht", who:"linYi", d:"炼气三层？在北非这片地方，也算得上号人物了。可惜——遇到了我。"},
+  {t:"battle"},
+
+  {t:"narr", d:"【回忆结束】黑暗中，营地重归死寂。任务完成，委托人获利丰厚——", div:true, bg:"africa"},
+  {t:"tht", who:"linYi", d:"按国际惯例，这单暗杀任务少说也有几十万酬劳吧？可到手只有那两张皱皱巴巴的百元大钞……老头子，你可真是我亲爹！"},
+  {t:"narr", d:"思绪收回。火车咣当一声驶过道岔，窗外已是灯火通明的现代化都市——松山市，到了。", div:true, bg:"train"},
+
+  /* —— 火车骗子戏 —— */
+  {t:"act", d:"“啪”，坐在林逸对面的一个麻子脸男人拉开了一罐可乐，将拉环随手扔在了桌上。"},
+  {t:"act", d:"男人身边的一个小平头装作不在意的样子，将拉环拿了起来，放在手中摆弄，摆弄了几下之后，忽然大叫——"},
+  {t:"dlg", who:"pingtou", d:"哇！哇！哇塞！一等奖！！"},
+  {t:"act", d:"小平头的声音虽不大，但附近旅客都听到了，纷纷投来目光。麻子脸看到拉环正是自己刚丢下的，脸色顿时变了。"},
+  {t:"dlg", who:"mazi", d:"给我，这是我的……"},
+  {t:"dlg", who:"pingtou", d:"什么你的？哪儿写你名字了？你名叫一等奖啊？"},
+  {t:"dlg", who:"mazi", d:"不是……我不是叫一等奖……那个一等奖的拉环是我丢的……"},
+  {t:"dlg", who:"pingtou", d:"你也说了，是你丢的。你既然丢了，那谁捡到就是谁的了！"},
+  {t:"dlg", who:"mazi", d:"哎，你这人怎么能这样呢？这位先生，您看起来像一位学者，您给评评理，哪有他这样的啊，这不是耍无赖么？"},
+  {t:"dlg", who:"pingtou", d:"谁耍无赖了？师傅，你说说，这拉环应该归谁？"},
+  {t:"act", d:"被点名的眼镜男推了推眼镜，慢悠悠地开了口——他自称是一位大学老师。"},
+  {t:"dlg", who:"yanjing", d:"唔……既然你们两个都信任我，那我就给你们评评理吧。"},
+  {t:"dlg", who:"yanjing", d:"按理说吧，这拉环是这位大兄弟从饮料罐上拉下来的，东西应该是他的……不过呢，既然已经丢掉了，又被这位兄弟捡到了，那就应该属于后来这位兄弟的了……"},
+  {t:"dlg", who:"yanjing", d:"依我看，不如这样——你们两个平分了这奖，这样谁也不吃亏！"},
+  {t:"dlg", who:"pingtou", d:"分……行，那就分。"},
+  {t:"dlg", who:"mazi", d:"（犹豫了一下）好……好吧，分就分！"},
+  {t:"dlg", who:"yanjing", d:"这上面写了，一等奖是十万元，扣掉百分之二十的个人所得税，剩余八万。但领奖比较麻烦——你们谁去领奖，就给另一个人三万块钱，自己拿剩下的五万。你们看这个主意怎么样？"},
+  {t:"dlg", who:"mazi", d:"行！能拿到钱是点儿是钱——你给我三万吧，然后你去领奖！"},
+  {t:"dlg", who:"pingtou", d:"这……我也没带那么多钱啊！要不你给我三万，你去领奖也成！"},
+  {t:"dlg", who:"mazi", d:"我也没有啊！这可怎么办啊……老师，您给我们想想办法吧，我俩都没带那么多钱啊！"},
+  {t:"tht", who:"linYi", d:"麻子脸是甲方，小平头是乙方，眼镜男是托——三个人，一伙的。这小破戏演得倒挺卖力。"},
+  {t:"tht", who:"linYi", d:"小爷我虽然在深山里长大，可也不是傻子。要论学识，放眼这趟车，怕是没几个人是我的对手——就凭这三个不入流的骗子，也想糊弄我？"},
+  {t:"act", d:"眼镜男把脸转向了一直冷眼旁观的林逸。"},
+  {t:"dlg", who:"yanjing", d:"哎，要不这样吧，问问别人……小兄弟，这可是千载难逢的发财好机会啊！你有没有钱，先给他们一人三万，然后你拿着拉环去领奖，一下子就能赚两万！还有比这更赚钱的路子了么？要不是我没带钱，这好事儿我就自己得了……"},
+  {t:"act", d:"林逸装作很惊讶的样子，指了指自己。"},
+  {t:"dlg", who:"linYi", d:"我？我可以么？"},
+
+  {t:"endChapter"}
+];
+
+/* =====================================================
+   通用渲染
+===================================================== */
+const $ = id => document.getElementById(id);
+const gameArea = $("gameArea");
+const stage = $("stage");
+const dialogBar = $("dialogBar");
+const nextBtn = $("nextBtn");
+const autoBtn = $("autoBtn");
+
+let entered = [];          // 已出场角色
+let curIdx = 0, running = false, pendingMsg = null;
+let autoPlay = false;      // 自动对话开关
+let stageSlots = [null, null]; // [左, 右] 立绘槽位
+
+/* ---- 场景切换 ---- */
+function setBg(bg){
+  if(!bg) return;
+  $("bgLayer").className = "bg-" + bg;
+}
+/* ---- 立绘 ---- */
+function buildChr(id){
+  const c = CHARACTERS[id];
+  const chr = document.createElement("div");
+  chr.className = "chr";
+  chr.style.cssText = `--skin:${c.skin};--hair:${c.hair};--shirt:${c.shirt};--pants:${c.pants}`;
+  chr.innerHTML = `
+    <div class="hair back"></div>
+    ${c.bandana?'<div class="bandana"></div>':""}
+    <div class="head"></div>
+    <div class="hair"></div>
+    <div class="eyeL"></div><div class="eyeR"></div>
+    <div class="mouth"></div>
+    ${c.glasses?'<div class="glasses"></div>':""}
+    <div class="armL"></div><div class="armR"></div>
+    <div class="collar"></div>
+    <div class="body"></div>
+    <div class="legL"></div><div class="legR"></div>
+    <div class="nameTag" style="color:${c.color}">${c.name}</div>`;
+  chr._id = id;
+  return chr;
+}
+function showChar(id){
+  const slots = [$("slotL"), $("slotR")];
+  let idx = stageSlots.indexOf(id);
+  if(idx === -1){
+    idx = stageSlots[0]===null ? 0 : 1;
+    stageSlots[idx] = id;
+    slots[idx].innerHTML = "";
+    slots[idx].appendChild(buildChr(id));
+  }
+  // 高亮说话人，其他变暗
+  slots.forEach((s,i)=>{
+    const ch = s.querySelector(".chr");
+    if(ch){
+      ch.classList.remove("dim","speaking");
+      if(stageSlots[i] !== id) ch.classList.add("dim");
+      else ch.classList.add("speaking");
+    }
+  });
+}
+function dimAll(){
+  [$("slotL"),$("slotR")].forEach(s=>{
+    const ch = s.querySelector(".chr");
+    if(ch) ch.classList.remove("speaking");
+  });
+}
+
+/* 角色头像条 */
+function addChip(id){
+  if(entered.includes(id)) return;
+  entered.push(id);
+  const c = CHARACTERS[id];
+  if(!c) return;
+  const chip = document.createElement("div");
+  chip.className = "chip";
+  chip.innerHTML = `<div class="mini" style="background:${c.color}">${c.char}</div>
+    <div><div class="nm">${c.name}</div><div class="lv">${c.level.split("·")[0]}</div></div>`;
+  chip.onclick = () => openModal(id);
+  $("charBar").appendChild(chip);
+}
+function renderAllChips(){
+  $("charBar").innerHTML = "";
+  entered.forEach(id=>addChip(id));
+}
+
+/* ---- 打字机 ---- */
+function typeInto(el, text, speed){
+  return new Promise(resolve=>{
+    let i=0; const sp = text.length>60 ? Math.max(8,speed-10) : speed;
+    const timer = setInterval(()=>{
+      i++; el.textContent = text.slice(0,i);
+      if(i>=text.length){clearInterval(timer);resolve();}
+    },sp);
+    el._typeTimer = timer;
+  });
+}
+
+/* ---- 对话记录 ---- */
+const history = [];
+function pushHistory(type, who, text){
+  history.push({type, who, text});
+}
+function renderHistory(){
+  const p = $("historyPanel");
+  if(history.length===0){
+    p.innerHTML = '<div class="h-empty">（对话记录将显示在这里）</div>';
+    return;
+  }
+  p.innerHTML = history.map(h=>{
+    const c = h.who ? CHARACTERS[h.who] : null;
+    const name = c ? `<b style="color:${c.color}">${c.name}</b>：` : "";
+    if(h.type==="tht")  return `<div class="h-msg"><span class="h-tht">💭 ${name}${h.text}</span></div>`;
+    if(h.type==="act")  return `<div class="h-msg"><span class="h-act">⚡ ${h.text}</span></div>`;
+    if(h.type==="narr") return `<div class="h-msg"><span class="h-narr">${h.text}</span></div>`;
+    return `<div class="h-msg">${name}${h.text}</div>`;
+  }).join("");
+  p.scrollTop = p.scrollHeight;
+}
+$("historyBtn").onclick = ()=>{
+  const p = $("historyPanel");
+  p.classList.toggle("on");
+  if(p.classList.contains("on")) renderHistory();
+};
+function closeHistory(){ $("historyPanel").classList.remove("on"); }
+
+/* ---- 消息渲染（2D 场景版） ---- */
+async function pushNarr(text, div, big){
+  // 旁白：暗化场景 + 中央字幕
+  $("sceneDark").classList.add("on");
+  dialogBar.classList.add("hide");
+  dimAll();
+  const fx = $("fxLayer");
+  fx.innerHTML = big
+    ? `<div class="bigTxt">${text}</div>`
+    : `<div class="narrTxt">${div?'<span class="dv">❖ ❖ ❖ ❖ ❖</span>':""}${text}</div>`;
+  pushHistory("narr", null, text);
+  if(big) await sleep(1600);
+  else await sleep(text.length*28);
+  fx.innerHTML = "";
+}
+async function pushAction(text){
+  $("sceneDark").classList.remove("on");
+  dialogBar.classList.add("hide");
+  dimAll();
+  const bar = $("actionBar");
+  bar.innerHTML = "⚡ " + text;
+  bar.classList.add("on");
+  pushHistory("act", null, text);
+  await sleep(text.length*32 + 600);
+  bar.classList.remove("on");
+  bar.innerHTML = "";
+}
+async function pushThought(id, text){
+  $("sceneDark").classList.remove("on");
+  dialogBar.classList.remove("hide");
+  dialogBar.className = "tht";
+  const c = CHARACTERS[id];
+  $("dAvatar").textContent = "💭";
+  $("dAvatar").style.background = "rgba(201,167,255,.16)";
+  $("dName").innerHTML = `<span style="color:${c.color}">${c.name}</span><span class="role">心理活动</span>`;
+  const t = $("dText");
+  t.innerHTML = '<span class="txt"></span><span class="caret"></span>';
+  showChar(id);
+  pushHistory("tht", id, text);
+  await typeInto(t.querySelector(".txt"), text, 22);
+  t.querySelector(".caret").remove();
+  await waitAdvance(1200);
+}
+async function pushDialogue(id, text){
+  $("sceneDark").classList.remove("on");
+  dialogBar.classList.remove("hide");
+  dialogBar.className = "";
+  const c = CHARACTERS[id];
+  $("dAvatar").textContent = c.char;
+  $("dAvatar").style.background = c.color;
+  $("dName").innerHTML = `<span style="color:${c.color}">${c.name}</span><span class="role">${c.role}</span>`;
+  const t = $("dText");
+  t.innerHTML = '<span class="txt"></span><span class="caret"></span>';
+  showChar(id);
+  pushHistory("dlg", id, text);
+  await typeInto(t.querySelector(".txt"), text, 26);
+  t.querySelector(".caret").remove();
+  await waitAdvance();
+}
+async function pushSys(text){
+  $("fxLayer").innerHTML = `<div class="sysTxt">◇ ${text}</div>`;
+  await sleep(900);
+  $("fxLayer").innerHTML = "";
+}
+async function pushFx(big, sub){
+  $("fxLayer").innerHTML = `<div class="bigTxt">${big}</div>`;
+  await sleep(1300);
+  $("fxLayer").innerHTML = "";
+}
+
+/* 等待推进：手动点击 / 自动对话 */
+function waitAdvance(autoDelay){
+  return new Promise(res=>{
+    pendingMsg = {_next:res};
+    setNextBtn("继 续 ▸", true);
+    nextBtn.disabled = false;
+    if(autoPlay){
+      pendingMsg._auto = setTimeout(()=>{ pendingMsg=null; res(); }, autoDelay||1100);
+    }
+  });
+}
+
+function setNextBtn(label, show){
+  nextBtn.textContent = label;
+  nextBtn.style.display = show ? "block" : "none";
+}
+function updateProgress(){
+  const pct = Math.round(curIdx / CHAPTER.length * 100);
+  $("progressFill").style.width = pct + "%";
+  $("progressText").textContent = pct + "%";
+}
+function saveState(){ localStorage.setItem("xhs_ch1", JSON.stringify({idx:curIdx, entered})); }
+function clearState(){ localStorage.removeItem("xhs_ch1"); }
+
+/* =====================================================
+   剧本推进引擎
+===================================================== */
+async function advance(){
+  if(running) return;
+  running = true;
+  nextBtn.disabled = true;
+
+  const step = CHAPTER[curIdx];
+  if(!step){ running=false; return; }
+  curIdx++; saveState(); updateProgress();
+  if(step.bg) setBg(step.bg);
+
+  switch(step.t){
+    case "narr":   await pushNarr(step.d, step.div, step.big); break;
+    case "act":    await pushAction(step.d); break;
+    case "tht":    await pushThought(step.who, step.d); break;
+    case "dlg":    addChip(step.who); await pushDialogue(step.who, step.d); break;
+    case "fx":     await pushFx(step.big, step.sub); break;
+    case "sys":    await pushSys(step.d); break;
+    case "battle": await runBattle(); break;
+    case "endChapter": showEndScreen(); running = false; return;
+  }
+  running = false;
+
+  const next = CHAPTER[curIdx];
+  if(next && ["narr","act","tht","fx","sys"].includes(next.t)){
+    // 旁白/动作/心理自动连播
+    await sleep(240);
+    advance();
+    return;
+  } else if(next && next.t==="battle"){
+    setNextBtn("进 入 战 斗 ⚔", true);
+  } else if(next){
+    setNextBtn("继 续 ▸", true);
+  } else {
+    setNextBtn("", false);
+  }
+  nextBtn.disabled = false;
+  autoAdvance();
+}
+
+/* 自动对话：空闲时自动推进（含进入战斗） */
+function autoAdvance(){
+  if(!autoPlay) return;
+  setTimeout(()=>{
+    if(autoPlay && !running && nextBtn.style.display!=="none"){
+      if(pendingMsg){ const r=pendingMsg._next; pendingMsg=null; r(); }
+      else advance();
+    }
+  }, 900);
+}
+
+/* =====================================================
+   战斗系统（全自动演出）
+===================================================== */
+const battleLog = $("battleLog");
+const battleView = $("battleView");
+const P = CHARACTERS.linYi.battleData;
+const E = CHARACTERS.heimamba.battleData;
+let pState, eState;
+
+function battleLogMsg(cls, whoName, color, text){
+  const m = document.createElement("div");
+  m.className = "bt-msg " + cls;
+  if(whoName) m.innerHTML = `<span class="w" style="color:${color}">${whoName}</span>` + text;
+  else m.textContent = text;
+  battleLog.appendChild(m);
+  battleLog.scrollTop = battleLog.scrollHeight;
+}
+async function logThought(whoName, text){ battleLogMsg("bt-thought", "💭 "+whoName, "#8a6fc0", "："+text); await sleep(520); }
+async function logDlg(whoName, color, text){ battleLogMsg("bt-dlg", whoName, color, "："+text); await sleep(660); }
+async function logAction(text){ battleLogMsg("bt-action", null, null, "⚡ "+text); await sleep(620); }
+async function logSys(text){ battleLogMsg("bt-sys", null, null, text); await sleep(520); }
+
+function floatDmg(targetEl, num, crit){
+  const d = document.createElement("div");
+  d.className = "dmgNum" + (crit?" crit":"");
+  d.textContent = "-"+num;
+  targetEl.appendChild(d);
+  setTimeout(()=>d.remove(), 1100);
+}
+function shake(el){ el.classList.remove("hitshake"); void el.offsetWidth; el.classList.add("hitshake"); }
+
+function renderBars(){
+  $("pHp").style.width = Math.max(0,pState.hp)/P.hp*100 + "%";
+  $("pHpLbl").textContent = `${Math.max(0,Math.ceil(pState.hp))}/${P.hp}`;
+  $("eHp").style.width = Math.max(0,eState.hp)/E.hp*100 + "%";
+  $("eHpLbl").textContent = `${Math.max(0,Math.ceil(eState.hp))}/${E.hp}`;
+}
+
+const LIN_THOUGHTS = [
+  "炼气三层？在北非这片地方，也算得上号人物了。可惜——遇到了我。",
+  "太慢了。这就是佣兵界的巅峰么？真没意思。",
+  "陪他玩玩，正好活动活动筋骨。",
+  "这匕首耍得不错……不过，也就是不错而已。"
+];
+
+/* 终结演出（血量降至两成以下自动触发） */
+async function autoFinish(){
+  $("battleMsg").textContent = "—— 终结 ——";
+  await logDlg("黑曼巴","#ff6b6b", "不可能……我黑曼巴纵横北非十年……怎么、怎么会……");
+  await logThought("林逸", "游戏时间，结束了。");
+  await logAction("林逸的眼神倏然变冷，身上的气息轰然暴涨——炼气九层，不再掩饰！");
+  await logSys("—— 黑曼巴 心胆俱裂 ——");
+  const fx = document.createElement("div");
+  fx.className = "bt-msg";
+  fx.style.cssText = "text-align:center;font-size:25px;font-weight:900;color:var(--gold);letter-spacing:7px;text-shadow:0 0 20px rgba(240,199,94,.85);margin:10px 0 4px;animation:fxPop .5s ease";
+  fx.textContent = "瞬 · 穿云指";
+  battleLog.appendChild(fx);
+  const fx2 = document.createElement("div");
+  fx2.className = "bt-msg";
+  fx2.style.cssText = "text-align:center;font-size:13px;color:var(--red);letter-spacing:4px;margin-bottom:10px";
+  fx2.textContent = "一击 · 贯穿";
+  battleLog.appendChild(fx2);
+  battleLog.scrollTop = battleLog.scrollHeight;
+  await sleep(1100);
+  eState.hp = 0;
+  floatDmg($("ePortrait"), 999, true);
+  shake($("fEnemy"));
+  renderBars();
+  await sleep(700);
+  await logSys("黑曼巴 被击败！");
+  await logDlg("林逸","#5aa7ff", "守卫解决了。");
+  await sleep(700);
+}
+
+/* 主战斗流程（全自动演出，无需操作） */
+async function runBattle(){
+  $("pPortrait").textContent = CHARACTERS.linYi.char;
+  $("pPortrait").style.background = CHARACTERS.linYi.color;
+  $("pName").textContent = CHARACTERS.linYi.name;
+  $("pRank").textContent = CHARACTERS.linYi.level;
+  $("ePortrait").textContent = CHARACTERS.heimamba.char;
+  $("ePortrait").style.background = CHARACTERS.heimamba.color;
+  $("eName").textContent = CHARACTERS.heimamba.name;
+  $("eRank").textContent = CHARACTERS.heimamba.level;
+  pState = {hp:P.hp};
+  eState = {hp:E.hp};
+  battleLog.innerHTML = "";
+  battleView.classList.add("on");
+  renderBars();
+
+  await logSys("—— 北非回忆 · 遭遇战 ——");
+  await logAction("黑曼巴拔出匕首，率先扑来——");
+
+  // 自动回合：双方交替行动，台词、心理、动作实时滚动
+  while(eState.hp>0 && pState.hp>0){
+    // 林逸 出手（自动）
+    $("battleMsg").textContent = "—— 林逸 出手 ——";
+    await logThought("林逸", LIN_THOUGHTS[randInt(0,LIN_THOUGHTS.length-1)]);
+    await logAction("林逸脚尖一点，人已欺至黑曼巴身前，一掌拍出——！");
+    const pDmg = randInt(P.atk[0],P.atk[1]);
+    eState.hp -= pDmg;
+    floatDmg($("ePortrait"), pDmg, pDmg>=16);
+    shake($("fEnemy"));
+    renderBars();
+    await logSys(`黑曼巴 受到 ${pDmg} 点伤害`);
+    await sleep(350);
+
+    // 血量降至两成以下，自动触发终结演出
+    if(eState.hp <= E.hp*0.2){
+      await autoFinish();
+      break;
+    }
+
+    // 黑曼巴 反扑（自动）
+    $("battleMsg").textContent = "—— 黑曼巴 反扑 ——";
+    await logDlg("黑曼巴","#ff6b6b", eState.hp>E.hp*0.5 ? "妈的……这小子邪门！" : "不可能……这速度……你、你是人是鬼？！");
+    await logAction("黑曼巴暴喝一声，匕首带着寒光刺向林逸——！");
+    const eDmg = randInt(E.atk[0],E.atk[1]);
+    pState.hp -= eDmg;
+    floatDmg($("pPortrait"), eDmg, false);
+    shake($("fPlayer"));
+    renderBars();
+    await logSys(`林逸 受到 ${eDmg} 点伤害`);
+    await sleep(350);
+
+    // 失败保护：玉佩微亮，触发剧情反杀
+    if(pState.hp<=0){
+      await logSys("林逸 被击倒……");
+      await logSys("【玉佩微亮】贴身玉佩传来一股温热的暖流，伤势尽复——");
+      await logThought("林逸", "嘶……居然被这种货色逼到这一步。也好，热身结束了。");
+      pState.hp = Math.round(P.hp*0.5);
+      eState.hp = Math.max(1, Math.round(eState.hp*0.25));
+      renderBars();
+      await logSys("林逸 眼中寒芒一闪——游戏，正式结束。");
+      await autoFinish();
+      break;
+    }
+  }
+
+  battleView.classList.remove("on");
+  await pushSys("北非回忆 · 战斗胜利！");
+}
+
+function randInt(a,b){ return a + Math.floor(Math.random()*(b-a+1)); }
+
+/* =====================================================
+   角色详情弹窗
+===================================================== */
+function openModal(id){
+  const c = CHARACTERS[id];
+  const rc = RANK_COLOR[c.rankColor] || "#9aa0a6";
+  const statRows = Object.entries(c.stats).map(([k,v])=>`
+    <div class="statBar"><span class="sk">${k}</span>
+      <div class="tr"><i style="width:${v}%"></i></div><span class="sv">${v}</span></div>`).join("");
+  const skills = c.skills.map(s=>`<span class="skillChip">${s}</span>`).join("");
+  $("modalCard").innerHTML = `
+    <button class="mClose" onclick="closeModal()">✕</button>
+    <div class="mHead">
+      <div class="mAva" style="background:${c.color}">${c.char}</div>
+      <div>
+        <div class="mName" style="color:${c.color}">${c.name}</div>
+        <div>
+          <span class="mTag" style="background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);color:var(--sub)">${c.role}</span>
+          <span class="mTag" style="background:${rc}33;border:1px solid ${rc};color:${rc}">${c.level}</span>
+        </div>
+      </div>
+    </div>
+    <div class="mRow"><span class="k">职业</span><span class="v">${c.job}</span></div>
+    <div class="mRow"><span class="k">修为境界</span><span class="v" style="color:${rc};font-weight:700">${c.level}</span></div>
+    <div class="mRow"><span class="k">所属势力</span><span class="v">${c.faction}</span></div>
+    <div class="mRow"><span class="k">武器</span><span class="v">${c.weapon}</span></div>
+    <div class="mSec"><h4>▍能力评估</h4>${statRows}</div>
+    <div class="mSec"><h4>▍绝招 / 手段</h4>${skills}</div>
+    <div class="mSec"><h4>▍人物档案</h4><p>${c.story}</p></div>
+    <div class="mSec"><h4>▍当前状态</h4><p style="color:var(--green)">${c.status}</p></div>
+    ${c.secret?`<div class="mSec"><h4>▍机密档案 🔒</h4><p style="color:#c9a7ff">${c.secret}</p></div>`:""}`;
+  $("modal").classList.add("on");
+}
+function closeModal(){ $("modal").classList.remove("on"); }
+$("modal").onclick = e=>{ if(e.target===e.currentTarget) closeModal(); };
+
+/* =====================================================
+   章节结束 · 名册
+===================================================== */
+function showEndScreen(){
+  setNextBtn("",false);
+  saveState();
+  localStorage.setItem("xhs_ch1_done","1");
+  const rosterIds = ["linYi","linOld","heimamba","mazi","pingtou","yanjing"];
+  const roster = $("roster");
+  roster.innerHTML = "";
+  rosterIds.forEach(id=>{
+    const c = CHARACTERS[id];
+    const rc = RANK_COLOR[c.rankColor] || "#9aa0a6";
+    const card = document.createElement("div");
+    card.className = "rosterCard";
+    card.innerHTML = `
+      <div class="rAva" style="background:${c.color}">${c.char}</div>
+      <div class="rName">${c.name}</div>
+      <div class="rJob">${c.job}</div>
+      <div class="rLv" style="background:${rc}22;border:1px solid ${rc};color:${rc}">${c.level}</div>
+      <div class="rHint">👆 点击查看详细档案</div>`;
+    card.onclick = ()=>openModal(id);
+    roster.appendChild(card);
+  });
+  $("endScreen").classList.add("on");
+}
+
+/* =====================================================
+   入口控制
+===================================================== */
+function startGame(resume){
+  $("titleScreen").style.display = "none";
+  if(resume){
+    try{
+      const s = JSON.parse(localStorage.getItem("xhs_ch1"));
+      if(s){ curIdx = s.idx; entered = s.entered||[]; }
+    }catch(e){}
+  }
+  renderAllChips();
+  // 恢复当前场景背景
+  for(let i=Math.max(0,curIdx-1); i<CHAPTER.length; i++){
+    if(CHAPTER[i] && CHAPTER[i].bg){ setBg(CHAPTER[i].bg); break; }
+  }
+  setNextBtn("开 始 ▸", true);
+  nextBtn.disabled = false;
+  if(curIdx>=CHAPTER.length){ showEndScreen(); return; }
+  advance();
+}
+
+/* ---- 自动对话开关 ---- */
+function toggleAuto(){
+  autoPlay = !autoPlay;
+  autoBtn.textContent = autoPlay ? "⏸ 自动对话·已开启" : "⏩ 自动对话";
+  autoBtn.classList.toggle("on", autoPlay);
+  if(autoPlay && pendingMsg && !running){
+    const r = pendingMsg._next; pendingMsg = null; clearTimeout(pendingMsg&&pendingMsg._auto);
+    if(r) r();
+  }
+  if(autoPlay) autoAdvance();
+}
+autoBtn.onclick = toggleAuto;
+
+nextBtn.onclick = ()=>{
+  closeHistory();
+  if(pendingMsg){
+    const r = pendingMsg._next;
+    clearTimeout(pendingMsg._auto);
+    pendingMsg = null;
+    r();
+  } else advance();
+};
+
+$("btnStart").onclick = ()=>{ clearState(); curIdx=0; entered=[]; stageSlots=[null,null]; startGame(false); };
+$("btnContinue").onclick = ()=>startGame(true);
+$("btnReset").onclick = ()=>{ clearState(); curIdx=0; entered=[]; stageSlots=[null,null]; startGame(false); };
+$("btnReplay").onclick = ()=>{ $("endScreen").classList.remove("on"); clearState(); curIdx=0; entered=[]; stageSlots=[null,null]; history.length=0; $("dialogBar").classList.add("hide"); startGame(false); };
+$("btnBackTitle").onclick = ()=>{ $("endScreen").classList.remove("on"); $("titleScreen").style.display="flex"; checkSave(); };
+
+function checkSave(){
+  const has = localStorage.getItem("xhs_ch1");
+  const done = localStorage.getItem("xhs_ch1_done");
+  $("btnContinue").style.display = (has && !done) ? "block" : "none";
+  $("btnReset").style.display = has ? "block" : "none";
+  if(has && !done) $("btnStart").textContent = "重 新 开 始";
+  else $("btnStart").textContent = "开 始 游 戏";
+}
+window.onkeydown = e=>{
+  if(e.key==="Enter"||e.key===" "){
+    if(pendingMsg){
+      const r = pendingMsg._next;
+      clearTimeout(pendingMsg._auto);
+      pendingMsg = null;
+      r();
+    }
+    else if(!running && nextBtn.style.display!=="none") advance();
+  }
+};
+checkSave();
+</script>
+</body>
+</html>

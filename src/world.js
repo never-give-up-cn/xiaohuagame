@@ -43,10 +43,11 @@ function fillRect(x0, y0, x1, y1, t) {
 ===================================================== */
 /* ---- 初始区域：火车站 + 停车场 + 高速起始段（demo 地图 30x11 稀疏化） ---- */
 function genStationArea() {
-  /* 外围墙 */
+  /* 外围墙（西墙 y=5 留通道接山村） */
   fillRect(0, 0, 29, 0, T.WALL);
   fillRect(0, 10, 29, 10, T.WALL);
-  fillRect(0, 0, 0, 10, T.WALL);
+  for (let y = 0; y <= 10; y++) { if (y !== 5) setTile(0, y, T.WALL); }
+  setTile(0, 5, T.ROAD);
   fillRect(29, 0, 29, 10, T.WALL);
   /* 站房（左上） */
   fillRect(3, 2, 5, 5, T.WALL);
@@ -100,15 +101,28 @@ function genTower() {
   setTile(36, 9, T.HIGHWAY);
 }
 
-/* ---- 预留区域（第二章剧情解锁） ---- */
+/* ---- 山村 · 家（第一章开场，火车站西侧，路通火车站） ---- */
 function genVillage() {
-  for (let x = -16; x <= -1; x++) for (let y = -12; y <= 8; y++) {
+  for (let x = -18; x <= -1; x++) for (let y = -10; y <= 10; y++) {
     const r = hash2(x, y, 1);
-    setTile(x, y, r < 0.12 ? T.TREE : (r < 0.18 ? T.BUSH : T.GRASS));
+    setTile(x, y, r < 0.10 ? T.TREE : (r < 0.16 ? T.BUSH : T.GRASS));
   }
-  fillRect(-12, -10, -9, -7, T.WATER);
-  fillRect(-6, -2, -4, 0, T.HOUSE);
-  setTile(-5, 1, T.PLATFORM);
+  /* 池塘 */
+  fillRect(-15, -8, -12, -5, T.WATER);
+  /* 家：小屋（3x3，墙 + 内部地板/土炕） */
+  fillRect(-8, -4, -6, -2, T.WALL);      // 北墙
+  fillRect(-8, -4, -8, 0, T.WALL);       // 西墙
+  fillRect(-6, -4, -6, 0, T.WALL);       // 东墙
+  fillRect(-8, 0, -6, 0, T.WALL);        // 南墙
+  fillRect(-7, -3, -7, -1, T.FLOOR);     // 室内
+  fillRect(-7, -1, -7, -1, T.PLATFORM);  // 土炕（南侧）
+  setTile(-8, 1, T.PLATFORM);            // 门口
+  /* 家门口 → 火车站的路 */
+  for (let y = 2; y <= 5; y++) setTile(-8, y, T.ROAD);
+  for (let x = -8; x <= -1; x++) setTile(x, 5, T.ROAD);
+  /* 栅栏 */
+  for (let x = -14; x <= -9; x++) { setTile(x, -9, T.FENCE); setTile(x, 8, T.FENCE); }
+  for (let y = -9; y <= 8; y++) { setTile(-16, y, T.FENCE); }
 }
 function genTunnel() {
   for (let x = 46; x <= 60; x++) {

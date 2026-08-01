@@ -161,49 +161,97 @@ function nextLine() {
 }
 let nextBtnArmed = false;
 
-/* ---- 剧情对话文本（取自小说） ---- */
-const TALK_PLATFORM = [
-  { who: 'linOld', text: '这就是你去北非的酬劳！' },
+/* ---- 剧情对话文本（取自小说第一~四章） ---- */
+/* 第1章 · 家里：任务戏 */
+const TALK_HOME = [
+  { who: 'linOld', text: '这是你去北非的酬劳。' },
+  { who: 'linYi', text: '（心理）妈拉个X的！任务那么危险，敌人那么强大，委托人获利那么丰厚——到头来，就这两百块？！每次都是九死一生，拿到手的却是五十、一百……这还好，还有三块两块的时候！' },
   { who: 'linYi', text: '老头子，你不会是耍我吧？二百块？我很怀疑你是不是在克扣我的酬劳！' },
-  { who: 'linOld', text: '有钱拿就不错了！好了，这些年你也历练得差不多了，那一件大事，也差不多是时候了。' },
-  { who: 'linOld', text: '你去松山市，鹏展集团，找一个叫楚鹏展的人，他会告诉你接下来要做什么。' },
+  { who: 'linOld', text: '有钱拿就不错了，你以为现在的钱是这么好赚的？怎么？不想要？不想要就还给我，我好久没去村头王寡妇家的小吃部打牙祭了！' },
+  { who: 'linYi', text: '（心理）我很想狂揍眼前这个瘦干瘪的老头一顿……但我更知道，动手的结果就是被揍。这老东西的功夫，从来都是跟着我一起涨的。' },
+  { who: 'linOld', text: '好了，这些年你也历练得差不多了。那一件大事，也差不多是时候了。' },
   { who: 'linOld', text: '这个任务你做好了——一辈子，就不愁吃喝了！' },
   { who: 'linYi', text: '真的假的？！' },
-  { who: 'linOld', text: '我什么时候骗过你？不去我换人了！' },
+  { who: 'linOld', text: '我什么时候骗过你？你去不去？不去我换人了！' },
+  { who: 'linYi', text: '（心理）一个任务能吃一辈子，傻子才不去！就算是龙潭虎穴……拼了也值！' },
   { who: 'linYi', text: '去，我当然去！' },
-  { who: 'linOld', text: '小逸啊，一路上小心……到了给老子来个电话。' },
-  { who: 'linYi', text: '（心理）老头子这回倒是大方……可我怎么总觉得哪里不对劲呢？' }
+  { who: 'linOld', text: '恩，那你去吧。你去松山市，鹏展集团，找一个叫楚鹏展的人，他会告诉你接下来要做什么。' },
+  { who: 'linOld', text: '不过你可要想好了——一旦接下了这个任务，就一定要做下去，中途可不能退出！' },
+  { who: 'linYi', text: '为什么？有危险还不让人跑路啊？' },
+  { who: 'linOld', text: '小逸啊，老子养了你十五年，供你吃，供你喝，给你买笔记本电脑，给你买3G网卡……让你做点儿事你就这么多问题，你别逼我！' },
+  { who: 'linYi', text: '靠！前三年你养我，六岁开始就是我做饭，我劈柴，我编草鞋赚钱养你——你也别逼我！' },
+  { who: 'linOld', text: '你半夜偷摸用电脑看黄片，别以为我不知道！你还对着电脑……' },
+  { who: 'linYi', text: '（心理）再让他说下去，指不定会抖出什么少儿不宜的画面来……认栽！' },
+  { who: 'linYi', text: '好吧……我去……我不跑路，行了吧？！' },
+  { who: 'linOld', text: '这才乖嘛！' }
 ];
+/* 第1~2章 · 火车：拉环骗局 + 王心妍提醒 */
 const TALK_TRAIN = [
-  { who: 'mazi', text: '“啪”，男人拉开一罐可乐，将拉环随手扔在了桌上。' },
-  { who: 'pingtou', text: '哇！哇！哇塞！一等奖！！' },
+  { who: 'mazi', text: '“啪”——男人拉开一罐可乐，将拉环随手扔在了桌上。' },
+  { who: 'pingtou', text: '（捡起拉环摆弄）哇！哇！哇塞！一等奖！！' },
   { who: 'mazi', text: '给我，这是我的……' },
   { who: 'pingtou', text: '什么你的？哪儿写你名字了？你名叫一等奖啊？' },
+  { who: 'mazi', text: '不是……我不是叫一等奖……那个一等奖的拉环是我丢的……' },
+  { who: 'pingtou', text: '你也说了，是你丢的。你既然丢了，那谁捡到就是谁的了！' },
+  { who: 'mazi', text: '哎，你这人怎么能这样呢？这位先生，您看起来像一位学者，您给评评理，哪有他这样的啊，这不是耍无赖么？' },
+  { who: 'yanjing', text: '唔……我是一位大学老师，既然你们两个都信任我，那我就给你们评评理吧。' },
+  { who: 'yanjing', text: '按理说吧，这拉环是这位大兄弟从饮料罐上拉下来的，东西应该是他的……不过呢，既然已经丢掉了，又被这位兄弟捡到了，那就应该属于后来这位兄弟的了……' },
   { who: 'yanjing', text: '依我看，不如这样——你们两个平分了这奖，这样谁也不吃亏！' },
-  { who: 'yanjing', text: '这上面写了，一等奖是十万元，扣掉个税剩八万。你们谁去领奖，就给另一个人三万块钱，自己拿五万。' },
-  { who: 'mazi', text: '行！你给我三万吧，然后你去领奖！' },
-  { who: 'pingtou', text: '这……我也没带那么多钱啊！' },
-  { who: 'yanjing', text: '（转向林逸）小兄弟，这可是千载难逢的发财好机会啊！你有没有钱，先给他们一人三万，你拿着拉环去领奖，一下子就能赚两万！' },
-  { who: 'linYi', text: '（心理）麻子脸是甲方，小平头是乙方，眼镜男是托——三个人，一伙的。这小破戏演得倒挺卖力。' }
+  { who: 'pingtou', text: '分啊……行，那就分。' },
+  { who: 'yanjing', text: '这上面写了，一等奖是十万元，扣掉百分之二十的个人所得税后剩余八万。但领奖比较麻烦——你们谁去领奖，就给另一个人三万块钱吧，然后自己去领奖，你们看这个主意怎么样？' },
+  { who: 'mazi', text: '行！能拿到钱是点儿是钱——你给我三万吧，然后你去领奖！' },
+  { who: 'pingtou', text: '这……我也没带那么多钱啊！要不你给我三万，你去领奖也成！' },
+  { who: 'mazi', text: '我也没有啊！这可怎么办啊……老师，您再帮我们想想办法吧，我俩都没带那么多钱啊！' },
+  { who: 'yanjing', text: '哎，要不这样吧，问问别人……小兄弟，这可是千载难逢的发财好机会啊！你有没有钱，先给他们一人三万，然后你拿着拉环去领奖，一下子就能赚两万！还有比这更赚钱的路子了么？要不是我没带钱，这好事儿我就自己得了……' },
+  { who: 'linYi', text: '（心理）麻子脸是甲方，小平头是乙方，眼镜男是托——三个人，一伙的。小爷我虽然在深山里长大，可也不是傻子，就凭这三个不入流的骗子，也想糊弄我？' },
+  { who: 'wangxinyan', text: '（心理）这傻小子……可别上当了呀！' },
+  { who: 'linYi', text: '（心理）咦？身边的姑娘轻轻踢了我一脚，眼神示意我别上当……嗯，大城市的人，也不全是冷漠的嘛。' },
+  { who: 'linYi', text: '我？我可以么？' },
+  { who: 'yanjing', text: '可以，现在这个好事儿就降临在了你的头上！' }
 ];
+/* 第3章 · 到站：王心妍 */
 const TALK_GROUND = [
-  { who: 'linYi', text: '（心理）按国际惯例，这单暗杀任务少说也有几十万酬劳吧？可到手只有那两张皱皱巴巴的百元大钞……老头子，你可真是我亲爹！' }
+  { who: 'wangxinyan', text: '等一下！你不会是想着要去兑奖吧？' },
+  { who: 'linYi', text: '哦，你说这个呀？（从口袋里掏出拉环，随手扔在了路边）' },
+  { who: 'wangxinyan', text: '啊？！你……你给扔了？！' },
+  { who: 'linYi', text: '恩，扔了。本来就是假的，留着也没用。' },
+  { who: 'wangxinyan', text: '你知道是假的？那你还把钱给他们？！' },
+  { who: 'linYi', text: '（打开背包，里面居然有七八捆钞票）这就是刚才的钱。那个眼镜男手里还有三万，被我一块儿拿过来了。' },
+  { who: 'wangxinyan', text: '嗄？！你……你把他们骗的钱全拿回来了？！' },
+  { who: 'linYi', text: '不过之前真的谢谢你，像你这样的女孩子不多了。一会儿请你吃个饭？' },
+  { who: 'wangxinyan', text: '不了……我家人在出站口等我呢。' },
+  { who: 'linYi', text: '那就不打扰了。' }
 ];
+/* 第3章 · 出租车 */
 const TALK_HIGHWAY = [
   { who: 'driver', text: '小伙子，你去哪里啊？' },
   { who: 'linYi', text: '（递纸条）去这个地址。' },
-  { who: 'driver', text: '（看纸条，脸绿了）松山市光明大道36号，鹏展大厦，距离11.2公里，走新二环桥……这还黑谁去呀？' },
+  { who: 'driver', text: '（看纸条，脸绿了）松山市光明大道36号，鹏展大厦，距离11.2公里，走新二环桥……连路线都给设计好了，这还黑谁去呀？' },
   { who: 'driver', text: '坐好了，走新二环桥，一会儿就到！' }
 ];
+/* 第4章 · 大厦：保安 + 李福 + 楚鹏展 */
 const TALK_TOWER = [
   { who: 'baoanA', text: '先生，您要找谁？' },
   { who: 'linYi', text: '等下啊，我看看……我找楚鹏展。' },
+  { who: 'baoanA', text: '楚鹏展？是谁？这名字怎么这么熟悉呢？' },
   { who: 'baoanB', text: '（拉小保安）董事长啊！别乱说话，被队长听到了小心被炒鱿鱼！' },
   { who: 'baoanB', text: '你找楚董事长干什么？' },
   { who: 'linYi', text: '不是我找他，是我家老头子叫我找他。' },
   { who: 'baoanB', text: '董事长没在，你走吧……' },
   { who: 'linYi', text: '（心理）不就是看我穿得土气么？狗眼看人低！' },
-  { who: 'linYi', text: '既然没在，那我就进去等他！' }
+  { who: 'linYi', text: '既然没在，那我就进去等他！' },
+  { who: 'lifu', text: '（电梯门打开，快步走出）你……你就是林逸？' },
+  { who: 'linYi', text: '是我。' },
+  { who: 'lifu', text: '你好！我是楚董事长的秘书，李福。董事长正要我去火车站接您，没想到您已经到了！' },
+  { who: 'linYi', text: '没关系，就当熟悉熟悉路了。' },
+  { who: 'lifu', text: '董事长就在那边，请跟我这边走。' },
+  { who: 'chupengzhan', text: '（大踏步走来，亲切地伸出右手）林逸吧？' },
+  { who: 'linYi', text: '楚先生，您好！' },
+  { who: 'chupengzhan', text: '林先生！我也知道，或许让你屈尊去做这些事情让你有些为难……' },
+  { who: 'linYi', text: '不屈尊……我在家里编草鞋一个月才赚几百块，老头子说这个任务够我吃一辈子了……' },
+  { who: 'chupengzhan', text: '什么？编草鞋？' },
+  { who: 'chupengzhan', text: '（无奈摇头）以后你的工资是每个月三万块，包含你上学的学费和日常花销。具体情况，我们去楼上谈吧。' },
+  { who: 'linYi', text: '三万？老头子不说几千块么？！' }
 ];
 
 /* =====================================================
@@ -214,33 +262,46 @@ function setState(s) {
   stateTimer = 0;
 }
 
-/* 站台送行对话开始 */
+/* 开场：家里（第1章任务戏） */
 function startGame() {
   UI.hideTitle();
   UI.hideEndScreen();
+  unlockRegion('village');
   unlockRegion('station_area');
   entities.clear();
   train.passengers = [];
   car.passengers = [];
-  addEntity('linYi', 15, 6, 'left');
-  addEntity('linOld', 11, 6, 'right');
+  /* 家：小屋（土炕上，林老头磕着茴香豆） */
+  addEntity('linYi', -7, -2, 'right');
+  addEntity('linOld', -8, -3, 'left');
   camera.follow(entities.get('linYi'));
-  camera.x = 0; camera.y = 0;
+  camera.x = -7 * TILE - 200; camera.y = -2 * TILE - 200;
   state = S.PLATFORM_TALK;
   stateTimer = 0;
   gameRunning = true;
-  playDialogue(TALK_PLATFORM, () => {
+  playDialogue(TALK_HOME, () => {
     UI.setNextBtn('', false);
-    boardTrain();
+    walkToStation();
   });
 }
 
-/* 林逸走上火车 */
-async function boardTrain() {
+/* 林逸走出家门，沿小路走向火车站 */
+async function walkToStation() {
   setState(S.BOARD_TRAIN);
-  UI.setNextBtn('', false);
+  UI.updateBanner('林逸背起行囊，走出家门，向村口的火车站走去……');
   const lin = entities.get('linYi');
-  await lin.moveTo(9, 6, 140);       // 走到上车点
+  await lin.moveTo(-8, 1, 150);      // 走出门口
+  await lin.moveTo(8, 5, 150);       // 沿路走到火车站
+  await lin.moveTo(9, 6, 150);       // 走到站台
+  UI.updateBanner('登上北上的列车……');
+  await sleep(900);
+  boardTrain();
+}
+
+/* 林逸走上火车 */
+function boardTrain() {
+  UI.updateBanner('');
+  const lin = entities.get('linYi');
   /* 火车出现 */
   train.x = 8 * TILE;
   train.y = 6 * TILE;
@@ -248,12 +309,19 @@ async function boardTrain() {
   train.arrived = false;
   train.paused = true;
   camera.follow(train);
-  /* 上车（绑定乘客） */
+  /* 上车（绑定乘客：林逸 + 骗子三人 + 王心妍） */
   lin.unbind();
-  lin.bind(train, -20, -10);
-  ['mazi', 'pingtou', 'yanjing'].forEach((id, i) => {
-    const e = addEntity(id, 9, 6, 'right');
-    e.bind(train, [-7, 7, 20][i], -10);
+  const seats = [
+    { id: 'linYi', off: -26 },
+    { id: 'mazi', off: -13 },
+    { id: 'pingtou', off: 0 },
+    { id: 'yanjing', off: 13 },
+    { id: 'wangxinyan', off: 26 }
+  ];
+  seats.forEach(s => {
+    let e = entities.get(s.id);
+    if (!e) e = addEntity(s.id, 9, 6, 'right');
+    e.bind(train, s.off, -10);
   });
   /* 火车启动 */
   train.path = [{ x: 8 * TILE, y: 6 * TILE }, { x: 22 * TILE, y: 6 * TILE }];
@@ -391,27 +459,37 @@ function updateFx(dtSec) {
   dmgFloats = dmgFloats.filter(f => f.t < 1);
 }
 
-/* 到站下车 */
+/* 到站下车（第3章：王心妍追上来说话） */
 async function arriveAtStation() {
   setState(S.ARRIVE_STOP);
   await sleep(1200);
-  UI.updateBanner('列车缓缓停靠在松山站……');
+  UI.updateBanner('“松山车站到了，请下车的乘客做好准备。”广播响起，列车缓缓停靠。');
   /* 下车 */
   const lin = entities.get('linYi');
   lin.unbind();
-  lin.x = (21) * TILE + TILE / 2;
+  lin.x = (20) * TILE + TILE / 2;
   lin.y = 6 * TILE + TILE;
   lin.dir = 'down';
   ['mazi', 'pingtou', 'yanjing'].forEach(id => {
     const e = entities.get(id);
     if (e) { e.unbind(); entities.delete(id); }
   });
+  /* 王心妍也下车（站在站台） */
+  const wxy = entities.get('wangxinyan');
+  if (wxy) {
+    wxy.unbind();
+    wxy.x = (18) * TILE + TILE / 2;
+    wxy.y = 6 * TILE + TILE;
+    wxy.dir = 'left';
+  }
   camera.follow(lin);
   setState(S.PEOPLE_OFF);
   await sleep(900);
   UI.updateBanner('');
   playDialogue(TALK_GROUND, async () => {
     UI.setNextBtn('', false);
+    /* 王心妍离开，林逸走向停车场 */
+    if (entities.has('wangxinyan')) entities.delete('wangxinyan');
     await getInCar();
   });
 }
@@ -450,7 +528,7 @@ async function getInCar() {
   }, 1500);
 }
 
-/* 到达鹏展大厦 */
+/* 到达鹏展大厦（第4章：保安 + 李福 + 楚鹏展） */
 async function arriveAtTower() {
   const lin = entities.get('linYi');
   lin.unbind();
@@ -462,6 +540,9 @@ async function arriveAtTower() {
   camera.follow(lin);
   addEntity('baoanA', 34, 10, 'down');
   addEntity('baoanB', 39, 10, 'down');
+  /* 李福与楚鹏展（电梯口走出，稍后登场） */
+  addEntity('lifu', 41, 12, 'right');
+  addEntity('chupengzhan', 42, 12, 'left');
   setState(S.ARRIVE_TOWER);
   await sleep(900);
   UI.updateBanner('');

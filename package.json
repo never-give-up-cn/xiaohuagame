@@ -1,0 +1,16 @@
+{
+  "name": "xiaohua-tieshen-gaoshou",
+  "private": true,
+  "version": "1.0.0",
+  "description": "《校花的贴身高手》第一章 · 对话式网页游戏（PixiJS 游戏引擎 + 代码骨骼动画）",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "pixi.js": "^8.19.0",
+    "vite": "^8.2.0"
+  }
+}

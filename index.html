@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>校花的贴身高手 · 第一章 神奇的任务（PixiJS 引擎版）</title>
+<link rel="stylesheet" href="./src/style.css">
+<script type="module" src="./src/main.js"></script>
+</head>
+<body>
+<div id="app">
+
+  <header>
+    <div class="chap-title">
+      <span class="book">《校花的贴身高手》</span>
+      <span class="sep"></span>
+      <span class="chap">第一章 · 神奇的任务</span>
+      <span class="tag-engine">PixiJS</span>
+    </div>
+    <div id="progressWrap">
+      <span class="ptext" id="progressText">0%</span>
+      <div id="progressBar"><i id="progressFill"></i></div>
+    </div>
+  </header>
+
+  <div id="charBar"></div>
+
+  <!-- 游戏场景（Pixi canvas 由 main.js 注入） -->
+  <main id="gameArea">
+    <div id="sceneDark"></div>
+    <div id="uiFx"></div>
+    <div id="actionBar"></div>
+    <button id="historyBtn" title="对话记录">📜</button>
+    <div id="historyPanel"><div class="h-empty">（对话记录将显示在这里）</div></div>
+    <div id="battleLogWrap"><div id="battleMsg"></div><div id="battleLog"></div></div>
+  </main>
+
+  <!-- RPG 对话条 -->
+  <div id="dialogBar" class="hide">
+    <div id="dAvatar"></div>
+    <div id="dBody">
+      <div id="dName"></div>
+      <div id="dText"></div>
+    </div>
+  </div>
+
+  <footer>
+    <div id="footerBar">
+      <button id="autoBtn" title="开启后对话自动播放，无需点击">⏩ 自动对话</button>
+      <button id="nextBtn">继 续 ▸</button>
+    </div>
+  </footer>
+</div>
+
+<!-- 开场 -->
+<div id="titleScreen">
+  <div class="t1">校花的贴身高手</div>
+  <div class="t2">第一章 · 神奇的任务</div>
+  <div class="intro">
+    <span class="line">——内容简介——</span><br>
+    一个大山里走出来的绝世高手，一块能预知未来的神秘玉佩……<br>
+    林逸是一名普通学生，不过，他还身负另外一个重任，那就是追校花！<br>
+    而且还是奉校花老爸之命！<br>
+    <span style="color:#5a7a9a">话虽如此——一切，都要从村口那个抠门的老头子说起……</span>
+  </div>
+  <div class="btns">
+    <button class="btnGold" id="btnStart">开 始 游 戏</button>
+    <button class="btnGhost" id="btnContinue" style="display:none">继续上次进度</button>
+    <button class="btnGhost" id="btnReset" style="display:none">重新开始</button>
+  </div>
+  <div class="engine-note">⚙ 引擎：PixiJS 8 · WebGL 渲染 · 代码骨骼动画</div>
+</div>
+
+<!-- 角色详情弹窗 -->
+<div id="modal"><div class="card" id="modalCard"></div></div>
+
+<!-- 章节结束 -->
+<div id="endScreen">
+  <div class="eTitle">—— 第一章 · 完 ——</div>
+  <div class="eSub">登场人物 · 修为名册</div>
+  <div id="roster"></div>
+  <div id="previewBox">
+    <b>下章预告 · 第二章《骗局》：</b><br>
+    火车上，三个骗子正盘算着如何吞下"四万九"……<br>
+    而那个穿得土里土气的年轻人，嘴角微微勾起——<br>
+    "小爷我正闲得无聊呢。"
+  </div>
+  <div id="endBtns">
+    <button class="btnGold" id="btnReplay">重 玩 本 章</button>
+    <button class="btnGhost" id="btnBackTitle">返回标题</button>
+  </div>
+</div>
+</body>
+</html>

@@ -40,10 +40,10 @@ function addEntity(id, tx, ty, dir) {
 }
 
 /* ---- 气泡系统（canvas 绘制 + 打字机） ---- */
-let bubble = null;          // {who, text, x, y, typed, timer}
+let bubble = null;          // {who, text, typed, timer, done, tht}
 function hideBubble() { bubble = null; }
-function typeInto(who, text, done) {
-  bubble = { who, text, typed: 0, done, timer: 0 };
+function typeInto(who, text, tht, done) {
+  bubble = { who, text, tht: !!tht, typed: 0, done, timer: 0 };
 }
 function updateBubble(dtSec) {
   if (!bubble) return;
@@ -64,11 +64,12 @@ function drawBubble(ctx2) {
   const c = CHARACTERS[bubble.who];
   const e = entities.get(bubble.who);
   if (!e) return;
+  const isTht = bubble.tht;
   const p = e.getPos();
   const sx = p.x - camera.x, sy = p.y - camera.y;
   const BW = Math.min(400, VIEW_W * 0.5);
   const nameH = 22;
-  const shown = bubble.text.slice(0, Math.floor(bubble.timer * 24));
+  const shown = (isTht ? '💭 ' : '') + bubble.text.slice(0, Math.floor(bubble.timer * 24));
   const charsPerLine = Math.floor((BW - 28) / 15);
   const lines = Math.max(1, Math.ceil(shown.length / charsPerLine));
   const estH = nameH + 10 + lines * 22 + 12;
@@ -78,12 +79,14 @@ function drawBubble(ctx2) {
 
   ctx2.save();
   /* 框 */
-  ctx2.fillStyle = 'rgba(20,26,44,0.95)';
-  ctx2.strokeStyle = '#d4af37';
+  ctx2.fillStyle = isTht ? 'rgba(42,34,64,0.96)' : 'rgba(20,26,44,0.95)';
+  ctx2.strokeStyle = isTht ? '#8a6fc0' : '#d4af37';
   ctx2.lineWidth = 2;
+  ctx2.setLineDash(isTht ? [6, 4] : []);
   roundRect(ctx2, bx - BW / 2, by, BW, estH, 12);
   ctx2.fill();
   ctx2.stroke();
+  ctx2.setLineDash([]);
   /* 尾巴 */
   const tailX = bx;
   ctx2.beginPath();
@@ -93,14 +96,13 @@ function drawBubble(ctx2) {
   ctx2.closePath();
   ctx2.fill();
   /* 名字 */
-  ctx2.fillStyle = c.color;
+  ctx2.fillStyle = isTht ? '#c9a7ff' : c.color;
   ctx2.font = 'bold 13px "Microsoft YaHei", sans-serif';
   ctx2.textAlign = 'left';
-  ctx2.fillText(c.name + ' · ' + c.role, bx - BW / 2 + 14, by + 18);
+  ctx2.fillText((isTht ? '💭 ' : '') + c.name + (isTht ? ' · 心理活动' : ' · ' + c.role), bx - BW / 2 + 14, by + 18);
   /* 文本 */
-  ctx2.fillStyle = '#e9e6df';
-  ctx2.font = '15px "Microsoft YaHei", sans-serif';
-  /* 简单换行 */
+  ctx2.fillStyle = isTht ? '#d9c6ff' : '#e9e6df';
+  ctx2.font = (isTht ? 'italic ' : '') + '15px "Microsoft YaHei", sans-serif';
   let yy = by + nameH + 14;
   for (let i = 0; i < lines; i++) {
     const seg = shown.slice(i * charsPerLine, (i + 1) * charsPerLine);
@@ -147,8 +149,8 @@ function nextLine() {
   const line = dialogue[dlgIdx];
   dlgIdx++;
   UI.addChip(line.who);
-  UI.pushHistory(line.who ? 'dlg' : 'narr', line.who, line.text);
-  typeInto(line.who, line.text, () => {
+  UI.pushHistory(line.who ? (line.tht ? 'tht' : 'dlg') : 'narr', line.who, line.text);
+  typeInto(line.who, line.text, line.tht, () => {
     if (autoPlay) {
       setTimeout(() => {
         if (dlgActive) nextLine();
@@ -165,15 +167,17 @@ let nextBtnArmed = false;
 /* 第1章 · 家里：任务戏 */
 const TALK_HOME = [
   { who: 'linOld', text: '这是你去北非的酬劳。' },
-  { who: 'linYi', text: '（心理）妈拉个X的！任务那么危险，敌人那么强大，委托人获利那么丰厚——到头来，就这两百块？！每次都是九死一生，拿到手的却是五十、一百……这还好，还有三块两块的时候！' },
+  { who: 'linYi', text: '妈拉个X的！任务那么危险，敌人那么强大，委托人获利那么丰厚——到头来，就这两百块？！每次都是九死一生，拿到手的却是五十、一百……这还好，还有三块两块的时候！', tht: true },
+  { who: 'linYi', text: '跟着老头学了十五年的功夫，读了十五年的书，怎么也算个文武全才吧？放古代那也是双榜状元！却被当力工一样使唤……听说城里盖房子一年能拿好几万，自己死去活来的，一年不过千八百块……', tht: true },
   { who: 'linYi', text: '老头子，你不会是耍我吧？二百块？我很怀疑你是不是在克扣我的酬劳！' },
   { who: 'linOld', text: '有钱拿就不错了，你以为现在的钱是这么好赚的？怎么？不想要？不想要就还给我，我好久没去村头王寡妇家的小吃部打牙祭了！' },
-  { who: 'linYi', text: '（心理）我很想狂揍眼前这个瘦干瘪的老头一顿……但我更知道，动手的结果就是被揍。这老东西的功夫，从来都是跟着我一起涨的。' },
+  { who: 'linYi', text: '我很想狂揍眼前这个瘦干瘪的老头一顿……但我更知道，动手的结果就是被揍。', tht: true },
+  { who: 'linYi', text: '这老头的功夫到底有多厉害？每次陪他练功，他都不使出全力——我升一个档次，他也跟着升一个档次……十五年，一次都没赢过。', tht: true },
   { who: 'linOld', text: '好了，这些年你也历练得差不多了。那一件大事，也差不多是时候了。' },
   { who: 'linOld', text: '这个任务你做好了——一辈子，就不愁吃喝了！' },
   { who: 'linYi', text: '真的假的？！' },
   { who: 'linOld', text: '我什么时候骗过你？你去不去？不去我换人了！' },
-  { who: 'linYi', text: '（心理）一个任务能吃一辈子，傻子才不去！就算是龙潭虎穴……拼了也值！' },
+  { who: 'linYi', text: '一个任务能吃一辈子，傻子才不去！就算是龙潭虎穴……拼了也值！', tht: true },
   { who: 'linYi', text: '去，我当然去！' },
   { who: 'linOld', text: '恩，那你去吧。你去松山市，鹏展集团，找一个叫楚鹏展的人，他会告诉你接下来要做什么。' },
   { who: 'linOld', text: '不过你可要想好了——一旦接下了这个任务，就一定要做下去，中途可不能退出！' },
@@ -181,7 +185,7 @@ const TALK_HOME = [
   { who: 'linOld', text: '小逸啊，老子养了你十五年，供你吃，供你喝，给你买笔记本电脑，给你买3G网卡……让你做点儿事你就这么多问题，你别逼我！' },
   { who: 'linYi', text: '靠！前三年你养我，六岁开始就是我做饭，我劈柴，我编草鞋赚钱养你——你也别逼我！' },
   { who: 'linOld', text: '你半夜偷摸用电脑看黄片，别以为我不知道！你还对着电脑……' },
-  { who: 'linYi', text: '（心理）再让他说下去，指不定会抖出什么少儿不宜的画面来……认栽！' },
+  { who: 'linYi', text: '再让他说下去，指不定会抖出什么少儿不宜的画面来……认栽！', tht: true },
   { who: 'linYi', text: '好吧……我去……我不跑路，行了吧？！' },
   { who: 'linOld', text: '这才乖嘛！' }
 ];
@@ -203,14 +207,26 @@ const TALK_TRAIN = [
   { who: 'pingtou', text: '这……我也没带那么多钱啊！要不你给我三万，你去领奖也成！' },
   { who: 'mazi', text: '我也没有啊！这可怎么办啊……老师，您再帮我们想想办法吧，我俩都没带那么多钱啊！' },
   { who: 'yanjing', text: '哎，要不这样吧，问问别人……小兄弟，这可是千载难逢的发财好机会啊！你有没有钱，先给他们一人三万，然后你拿着拉环去领奖，一下子就能赚两万！还有比这更赚钱的路子了么？要不是我没带钱，这好事儿我就自己得了……' },
-  { who: 'linYi', text: '（心理）麻子脸是甲方，小平头是乙方，眼镜男是托——三个人，一伙的。小爷我虽然在深山里长大，可也不是傻子，就凭这三个不入流的骗子，也想糊弄我？' },
-  { who: 'wangxinyan', text: '（心理）这傻小子……可别上当了呀！' },
-  { who: 'linYi', text: '（心理）咦？身边的姑娘轻轻踢了我一脚，眼神示意我别上当……嗯，大城市的人，也不全是冷漠的嘛。' },
-  { who: 'linYi', text: '我？我可以么？' },
-  { who: 'yanjing', text: '可以，现在这个好事儿就降临在了你的头上！' }
+  { who: 'linYi', text: '麻子脸是甲方，小平头是乙方，眼镜男是托——三个人，一伙的。小爷我虽然在深山里长大，可也不是傻子，就凭这三个不入流的骗子，也想糊弄我？', tht: true },
+  { who: 'wangxinyan', text: '（急得直踢林逸的腿）这傻小子……可别上当了呀！', tht: true },
+  { who: 'linYi', text: '咦？身边的姑娘轻轻踢了我一脚，用眼神示意我别上当……嗯，大城市的人，也不全是冷漠的嘛。', tht: true },
+  { who: 'linYi', text: '（装作没感觉到）我？我可以么？' },
+  { who: 'yanjing', text: '可以，现在这个好事儿就降临在了你的头上！' },
+  { who: 'linYi', text: '（刚要再说什么，腿上又被踢了一下——那姑娘一脸焦急。而对面的小平头似乎察觉了什么，大声咳嗽起来，狠狠瞪了她一眼。姑娘吓得脸色一白，低下头去，却依然用脚踢着自己，给林逸预警。）', tht: true },
+  { who: 'linYi', text: '呵……装傻谁不会？正好陪你们玩玩。', tht: true },
+  { who: 'linYi', text: '我这只有四万九，没有那么多啊！' },
+  { who: 'mazi', text: '只有四万九啊，是不是有点儿少了？咱们一人能分到多少啊？' },
+  { who: 'pingtou', text: '四万九除以二，就是两万四千五……不少了！' },
+  { who: 'mazi', text: '两万四千五啊？行，我同意了！给钱吧！' },
+  { who: 'linYi', text: '（打开背包，取出报纸包着的小包，一层层打开，里面露出五叠捆好的钞票）这是四万九，就这些了……你们数一下吧。' },
+  { who: 'mazi', text: '好的，好的！' },
+  { who: 'pingtou', text: '（像饿狼一样把钞票瓜分干净，把拉环递了过来）给你，收好了！' },
+  { who: 'linYi', text: '（小心地把拉环收在身上，像珍宝一样）呵……就看你们能得意到几时。', tht: true },
+  { who: 'wangxinyan', text: '（看着林逸那兴奋得中了奖一样的样子，无奈地叹了口气）这人……真是没救了。', tht: true }
 ];
 /* 第3章 · 到站：王心妍 */
 const TALK_GROUND = [
+  { who: 'linYi', text: '下了火车，看着火车站里那些华丽的建筑——虽然十年前曾来过一次，可十年后的今天，松山已经发生了翻天覆地的变化。', tht: true },
   { who: 'wangxinyan', text: '等一下！你不会是想着要去兑奖吧？' },
   { who: 'linYi', text: '哦，你说这个呀？（从口袋里掏出拉环，随手扔在了路边）' },
   { who: 'wangxinyan', text: '啊？！你……你给扔了？！' },
@@ -218,9 +234,11 @@ const TALK_GROUND = [
   { who: 'wangxinyan', text: '你知道是假的？那你还把钱给他们？！' },
   { who: 'linYi', text: '（打开背包，里面居然有七八捆钞票）这就是刚才的钱。那个眼镜男手里还有三万，被我一块儿拿过来了。' },
   { who: 'wangxinyan', text: '嗄？！你……你把他们骗的钱全拿回来了？！' },
+  { who: 'linYi', text: '怎么这个表情？不会是想去举报我偷窃吧？你的正义感蛮强的。' },
+  { who: 'wangxinyan', text: '当然不会。（脸色一红）' },
   { who: 'linYi', text: '不过之前真的谢谢你，像你这样的女孩子不多了。一会儿请你吃个饭？' },
   { who: 'wangxinyan', text: '不了……我家人在出站口等我呢。' },
-  { who: 'linYi', text: '那就不打扰了。' }
+  { who: 'linYi', text: '那就不打扰了。（泡妞这东西是个技术活，讲求随缘，太刻意就适得其反了）', tht: true }
 ];
 /* 第3章 · 出租车 */
 const TALK_HIGHWAY = [
@@ -232,26 +250,30 @@ const TALK_HIGHWAY = [
 /* 第4章 · 大厦：保安 + 李福 + 楚鹏展 */
 const TALK_TOWER = [
   { who: 'baoanA', text: '先生，您要找谁？' },
+  { who: 'linYi', text: '还是大城市正规啊，还有保安……不过这保安也就是个花架子，还不如二狗子厉害呢——二狗子一拳能打死一头牛，这保安可比牛差远了。', tht: true },
   { who: 'linYi', text: '等下啊，我看看……我找楚鹏展。' },
   { who: 'baoanA', text: '楚鹏展？是谁？这名字怎么这么熟悉呢？' },
   { who: 'baoanB', text: '（拉小保安）董事长啊！别乱说话，被队长听到了小心被炒鱿鱼！' },
   { who: 'baoanB', text: '你找楚董事长干什么？' },
   { who: 'linYi', text: '不是我找他，是我家老头子叫我找他。' },
   { who: 'baoanB', text: '董事长没在，你走吧……' },
-  { who: 'linYi', text: '（心理）不就是看我穿得土气么？狗眼看人低！' },
+  { who: 'linYi', text: '不就是看我穿得土气么？狗眼看人低！', tht: true },
   { who: 'linYi', text: '既然没在，那我就进去等他！' },
-  { who: 'lifu', text: '（电梯门打开，快步走出）你……你就是林逸？' },
+  { who: 'baoanA', text: '等等，你不能进去！' },
+  { who: 'chupengzhan', text: '（电梯门打开，略显富态的中年男人自语）算时间应该差不多了，小逸这孩子怎么还不和我联系呢？李福，要不你直接开车去车站接一下吧。' },
+  { who: 'lifu', text: '（快步走来，打量林逸）你……你就是林逸？' },
   { who: 'linYi', text: '是我。' },
   { who: 'lifu', text: '你好！我是楚董事长的秘书，李福。董事长正要我去火车站接您，没想到您已经到了！' },
-  { who: 'linYi', text: '没关系，就当熟悉熟悉路了。' },
+  { who: 'linYi', text: '没关系，就当熟悉熟悉路了。（你敬着我，我也敬着你）', tht: true },
   { who: 'lifu', text: '董事长就在那边，请跟我这边走。' },
-  { who: 'chupengzhan', text: '（大踏步走来，亲切地伸出右手）林逸吧？' },
+  { who: 'chupengzhan', text: '（大踏步走来，十分亲切地伸出右手）林逸吧？' },
   { who: 'linYi', text: '楚先生，您好！' },
   { who: 'chupengzhan', text: '林先生！我也知道，或许让你屈尊去做这些事情让你有些为难……' },
   { who: 'linYi', text: '不屈尊……我在家里编草鞋一个月才赚几百块，老头子说这个任务够我吃一辈子了……' },
-  { who: 'chupengzhan', text: '什么？编草鞋？' },
+  { who: 'chupengzhan', text: '什么？编草鞋？（一脸发愣）' },
   { who: 'chupengzhan', text: '（无奈摇头）以后你的工资是每个月三万块，包含你上学的学费和日常花销。具体情况，我们去楼上谈吧。' },
-  { who: 'linYi', text: '三万？老头子不说几千块么？！' }
+  { who: 'linYi', text: '三万？老头子不说几千块么？！' },
+  { who: 'chupengzhan', text: '（微微一笑）请这边来，我们去楼上谈。' }
 ];
 
 /* =====================================================

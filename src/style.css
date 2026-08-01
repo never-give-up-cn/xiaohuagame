@@ -55,6 +55,22 @@ main{position:relative;flex:1;width:100%;display:flex;align-items:center;justify
   #gameCanvas{width:100%;height:auto}
 }
 
+/* ---- 暗场 / 中央旁白 / 动作条 ---- */
+#sceneDark{position:absolute;inset:0;background:rgba(0,0,0,.7);opacity:0;transition:opacity .5s;z-index:4;pointer-events:none}
+#sceneDark.on{opacity:1}
+#uiFx{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;pointer-events:none;padding:0 40px;text-align:center}
+#uiFx .narrTxt{max-width:700px;color:#e8e6df;font-size:16px;line-height:2.1;letter-spacing:1px;text-shadow:0 2px 10px rgba(0,0,0,.8)}
+#uiFx .narrTxt .dv{display:block;color:var(--gold);font-size:13px;letter-spacing:8px;margin-bottom:10px}
+#uiFx .bigTxt{font-size:28px;font-weight:900;color:var(--gold);letter-spacing:8px;
+  font-family:"KaiTi","楷体",serif;text-shadow:0 0 22px rgba(240,199,94,.7);line-height:1.6}
+#uiFx .sysTxt{color:var(--green);font-size:14px;letter-spacing:2px}
+#actionBar{position:absolute;z-index:6;left:50%;bottom:22%;transform:translateX(-50%);
+  display:none;max-width:84%;padding:10px 22px;
+  background:rgba(12,10,6,.9);border:1px solid var(--gold-dim);border-radius:10px;
+  color:var(--gold);font-size:14.5px;line-height:1.8;font-style:italic;text-align:center;
+  box-shadow:0 4px 16px rgba(0,0,0,.6)}
+#actionBar.on{display:block}
+
 /* ---- 剧情横幅 ---- */
 #mapBanner{position:absolute;z-index:7;top:12px;left:50%;transform:translateX(-50%);
   display:none;max-width:86%;padding:8px 18px;font-size:13.5px;line-height:1.7;text-align:center;

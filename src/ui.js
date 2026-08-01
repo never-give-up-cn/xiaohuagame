@@ -42,29 +42,41 @@ export function renderAllChips() {
   entered.forEach(id => addChip(id));
 }
 
-/* ---- 场景暗化 / 动作条 / 特效 ---- */
-export function setSceneDark(on) { $('sceneDark').classList.toggle('on', !!on); }
+/* ---- 场景暗化 / 动作条 / 特效（元素不存在时安全跳过） ---- */
+export function setSceneDark(on) {
+  const el = $('sceneDark');
+  if (el) el.classList.toggle('on', !!on);
+}
 export function showActionBar(text) {
   const bar = $('actionBar');
+  if (!bar) return;
   bar.innerHTML = '⚡ ' + text;
   bar.classList.add('on');
 }
-export function hideActionBar() { $('actionBar').classList.remove('on'); }
+export function hideActionBar() {
+  const bar = $('actionBar');
+  if (bar) bar.classList.remove('on');
+}
 export async function showFx(big, sub) {
   const fx = $('uiFx');
+  if (!fx) { await sleep(1300); return; }
   fx.innerHTML = `<div class="bigTxt">${big}</div>${sub ? `<div class="sysTxt" style="margin-top:8px">${sub}</div>` : ''}`;
   await sleep(1300);
   fx.innerHTML = '';
 }
 export async function showSysTxt(text) {
-  $('uiFx').innerHTML = `<div class="sysTxt">◇ ${text}</div>`;
+  const fx = $('uiFx');
+  if (!fx) { await sleep(900); return; }
+  fx.innerHTML = `<div class="sysTxt">◇ ${text}</div>`;
   await sleep(900);
-  $('uiFx').innerHTML = '';
+  fx.innerHTML = '';
 }
 export async function showNarr(text, div) {
-  $('uiFx').innerHTML = `<div class="narrTxt">${div ? '<span class="dv">❖ ❖ ❖ ❖ ❖</span>' : ''}${text}</div>`;
+  const fx = $('uiFx');
+  if (!fx) { await sleep(Math.max(1200, text.length * 30)); return; }
+  fx.innerHTML = `<div class="narrTxt">${div ? '<span class="dv">❖ ❖ ❖ ❖ ❖</span>' : ''}${text}</div>`;
   await sleep(Math.max(1200, text.length * 30));
-  $('uiFx').innerHTML = '';
+  fx.innerHTML = '';
 }
 
 /* ---- 对话记录 ---- */

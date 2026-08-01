@@ -154,8 +154,8 @@ export const SECTIONS = {
     { t: 'tht', who: 'linYi', d: '再让他说下去，指不定会抖出什么少儿不宜的画面来……认栽！' },
     { t: 'dlg', who: 'linYi', d: '好吧……我去……我不跑路，行了吧？！' },
 
-    { t: 'narr', d: '于是在林老头的威逼加利诱之下，林逸背上了行囊，踏上了北上的旅途。', div: true, bg: 'hut' },
-    { t: 'endSection', map: 'village', next: 'map' }
+    { t: 'narr', d: '于是在林老头的威逼加利诱之下，林逸背上了行囊，踏上了北上的旅途。', div: true },
+    { t: 'endSection', next: 'move', to: 'village_station' }
   ],
 
   /* ===== 火车 · 骗子戏 + 回忆之战 ===== */
@@ -201,8 +201,8 @@ export const SECTIONS = {
     { t: 'act', d: '林逸装作很惊讶的样子，指了指自己。' },
     { t: 'dlg', who: 'linYi', d: '我？我可以么？' },
 
-    { t: 'narr', d: '“松山车站到了，请下车的乘客做好准备，本次停车，十五分钟。”火车的广播里传来了到站的预告。', div: true, bg: 'train' },
-    { t: 'endSection', map: 'songshan', next: 'map' }
+    { t: 'narr', d: '“松山车站到了，请下车的乘客做好准备，本次停车，十五分钟。”火车的广播里传来了到站的预告。', div: true },
+    { t: 'endSection', next: 'move', to: 'songshan_taxi' }
   ],
 
   /* ===== 出租车 · 光明大道 ===== */
@@ -215,8 +215,8 @@ export const SECTIONS = {
     { t: 'tht', who: 'linYi', d: '老头子连路线和公里数都标得一清二楚……倒省得被这司机绕路坑钱。' },
     { t: 'act', d: '司机接过纸条看了一眼，脸立刻绿了——这还黑谁去呀？他叹了口气，老老实实开起了车子。' },
     { t: 'act', d: '松山的交通很好，桥很多，林逸觉得一上一下之际，就到了目的地。' },
-    { t: 'narr', d: '出租车缓缓停在了一座高耸入云的大厦前。', div: true, bg: 'group' },
-    { t: 'endSection', map: 'group', next: 'group' }
+    { t: 'narr', d: '出租车缓缓停在了一座高耸入云的大厦前。', div: true },
+    { t: 'endSection', next: 'group' }
   ],
 
   /* ===== 鹏展大厦 · 你找谁？ ===== */

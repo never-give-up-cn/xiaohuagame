@@ -113,19 +113,23 @@ export function makeCharTextures(cfg) {
    像素 tile 地图
 ===================================================== */
 const TILES = {
-  '.': { walk: true },    // 草地
+  '.': { walk: true },    // 草地/地板
   ',': { walk: true },    // 深草
-  '#': { walk: true },    // 道路
+  '#': { walk: true },    // 道路/过道
   '=': { walk: true },    // 站台
   'C': { walk: true },    // 出租车停靠点
   'S': { walk: true },    // 触发点（山路/站台）
+  'd': { walk: true },    // 门口/地面
   '~': { walk: false },   // 水
   'T': { walk: false },   // 树
   'F': { walk: false },   // 栅栏
   'H': { walk: false },   // 小屋
   'R': { walk: false },   // 火车站
-  'B': { walk: false },   // 大厦
-  'L': { walk: false }    // 路灯
+  'B': { walk: false },   // 大厦/楼体
+  'L': { walk: false },   // 路灯
+  'W': { walk: false },   // 车窗/墙
+  's': { walk: false },   // 座椅
+  'k': { walk: false }    // 仪表台
 };
 
 export function parseMap(rows) {
@@ -218,6 +222,40 @@ function drawGroundTile(c, ch, x, y, seed) {
       c.fillRect(x, y, TILE, TILE);
       c.fillStyle = '#e8d8a8';
       c.fillRect(x + 2, y + 4, 6, 2);
+      break;
+    }
+    case 'W': {
+      /* 车窗/墙 */
+      c.fillStyle = '#4a5a6a';
+      c.fillRect(x, y, TILE, TILE);
+      c.fillStyle = '#6a7a8a';
+      c.fillRect(x + 1, y + 1, TILE - 2, 2);
+      break;
+    }
+    case 's': {
+      /* 座椅（俯视） */
+      c.fillStyle = '#5d3f6e';
+      c.fillRect(x, y, TILE, TILE);
+      c.fillStyle = '#6d4f7e';
+      c.fillRect(x, y, TILE, 3);
+      c.fillStyle = '#3a2a4a';
+      c.fillRect(x + 1, y + 5, TILE - 2, TILE - 6);
+      break;
+    }
+    case 'k': {
+      /* 仪表台 */
+      c.fillStyle = '#2a241c';
+      c.fillRect(x, y, TILE, TILE);
+      c.fillStyle = '#3a3028';
+      c.fillRect(x + 2, y + 2, TILE - 4, 3);
+      break;
+    }
+    case 'd': {
+      /* 门口/室内地面 */
+      c.fillStyle = '#7a6a5a';
+      c.fillRect(x, y, TILE, TILE);
+      c.fillStyle = '#8a7a68';
+      c.fillRect(x + 2, y + 2, TILE - 4, TILE - 4);
       break;
     }
     default:

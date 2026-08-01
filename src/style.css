@@ -91,10 +91,18 @@ main canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 
 /* ---- 战斗日志浮层 ---- */
 #battleLogWrap{position:absolute;z-index:6;left:50%;transform:translateX(-50%);bottom:12px;
-  width:min(720px,94%);height:34%;display:none;flex-direction:column;
+  width:min(720px,94%);height:38%;display:none;flex-direction:column;
   background:rgba(8,10,18,.88);border:1px solid rgba(240,199,94,.3);border-radius:12px;
   box-shadow:0 8px 30px rgba(0,0,0,.6)}
 #battleLogWrap.on{display:flex}
+#battleHp{flex:none;display:flex;gap:18px;padding:8px 14px 6px;border-bottom:1px solid rgba(255,255,255,.08)}
+#battleHp .hpRow{flex:1;display:flex;align-items:center;gap:8px}
+#battleHp .hpName{flex:none;font-size:12px;font-weight:700;color:var(--blue);width:44px}
+#battleHp .hpRow.e .hpName{color:var(--red)}
+#battleHp .hpBar{flex:1;height:10px;border-radius:5px;background:rgba(255,255,255,.1);overflow:hidden}
+#battleHp .hpBar i{display:block;height:100%;width:100%;border-radius:5px;
+  background:linear-gradient(90deg,#2ecc71,#7ee0a3);transition:width .45s ease}
+#battleHp .hpBar.e i{background:linear-gradient(90deg,#e74c3c,#ff6b6b)}
 #battleMsg{flex:none;text-align:center;padding:6px 0;font-size:13px;color:var(--gold);letter-spacing:2px;
   border-bottom:1px solid rgba(255,255,255,.08)}
 #battleLog{flex:1;overflow-y:auto;padding:10px 16px}

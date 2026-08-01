@@ -3,10 +3,8 @@
    模式：story（剧情） ↔ map（开放地图） ↔ travel（移动演出）
 ===================================================== */
 import { Application, Container, Graphics, Text as PText } from 'pixi.js';
-import { SECTIONS, CHARACTERS, PLACES } from './data.js';
-import { drawScene } from './scenes.js';
-import { Stage } from './bones.js';
-import { PixelWorld, MAPS } from './world.js';
+import { SECTIONS, CHARACTERS } from './data.js';
+import { PixelWorld, SCENES } from './world.js';
 import { runBattle } from './battle.js';
 import { updateTweens, tween } from './tween.js';
 import * as UI from './ui.js';
@@ -23,26 +21,22 @@ window.addEventListener('error', e => {
 });
 
 /* ---- 状态 ---- */
-let mode = 'story';                 // story | map | travel
+let mode = 'story';                 // story | travel
 let activeSection = 'village';
 let curIdx = 0;
 let running = false;
 let pendingMsg = null;
 let autoPlay = false;
 let currentPlace = 'village';
-let currentBg = 'hut';
-let sceneUpdater = null;
 
 /* ---- Pixi 初始化 ---- */
 const app = new Application();
 await app.init({ resizeTo: $('gameArea'), background: '#0c1220', antialias: true });
 $('gameArea').insertBefore(app.canvas, $('gameArea').firstChild);
 
-const world = new Container();        // 场景层 + 战斗舞台 + 地图层
-const stageLayer = new Container();   // 对话立绘层
+const world = new Container();        // 像素场景层
 const fxLayer = new Container();      // 特效层
-app.stage.addChild(world, stageLayer, fxLayer);
-const stage = new Stage(null, stageLayer);
+app.stage.addChild(world, fxLayer);
 const pixelWorld = new PixelWorld(world, app);
 
 /* =====================================================
@@ -70,59 +64,59 @@ function typePixi(txtObj, text, speed) {
   });
 }
 
-/* 显示说话人头顶的气泡 */
+/* 显示说话人头顶的气泡（像素小人头顶） */
 async function showBubble(who, type, text) {
   hideBubble();
   const c = CHARACTERS[who];
-  const bone = stage.getBone(who);
-  if (!bone) return;
+  const pos = pixelWorld.getCharPos(who);
+  if (!pos) return;
   const w = app.screen.width;
-  const BW = Math.min(430, w * 0.52);
-  const pad = 16, nameH = 26;
+  const BW = Math.min(400, w * 0.5);
+  const pad = 14, nameH = 24;
   const isThought = type === 'tht';
 
   const wrap = new Container();
   const nameTxt = new PText({
     text: isThought ? '💭 ' + c.name + ' · 心理活动' : c.name + ' · ' + c.role,
-    style: { fontSize: 13.5, fontWeight: '700', fill: isThought ? 0xc9a7ff : c.color }
+    style: { fontSize: 13, fontWeight: '700', fill: isThought ? 0xc9a7ff : c.color }
   });
-  nameTxt.x = pad; nameTxt.y = 10;
+  nameTxt.x = pad; nameTxt.y = 9;
 
   const bodyTxt = new PText({
     text: '',
     style: {
-      fontSize: 15.5,
+      fontSize: 15,
       fill: isThought ? 0xd9c6ff : 0xe9e6df,
       fontStyle: isThought ? 'italic' : 'normal',
-      wordWrap: true, wordWrapWidth: BW - pad * 2, lineHeight: 24
+      wordWrap: true, wordWrapWidth: BW - pad * 2, lineHeight: 23
     }
   });
-  bodyTxt.x = pad; bodyTxt.y = 10 + nameH;
+  bodyTxt.x = pad; bodyTxt.y = 9 + nameH;
 
   /* 高度估算：按行数 */
-  const charsPerLine = Math.floor((BW - pad * 2) / 15.5);
+  const charsPerLine = Math.floor((BW - pad * 2) / 15);
   const lines = Math.max(1, Math.ceil(text.length / charsPerLine));
-  const estH = nameH + 14 + lines * 24 + pad;
+  const estH = nameH + 12 + lines * 23 + pad;
 
   const bg = new Graphics();
-  bg.roundRect(0, 0, BW, estH, 14);
-  bg.fill(isThought ? 0x2a2240 : 0x141c30, 0.96);
-  bg.roundRect(0, 0, BW, estH, 14);
+  bg.roundRect(0, 0, BW, estH, 13);
+  bg.fill(isThought ? 0x2a2240 : 0x141c30, 0.95);
+  bg.roundRect(0, 0, BW, estH, 13);
   bg.stroke({ width: 2, color: isThought ? 0x8a6fc0 : 0xd4af37 });
   /* 尾巴指向说话人 */
   const tailX = Math.min(BW * 0.62, Math.max(24, BW * 0.3));
-  bg.moveTo(tailX - 9, estH - 1);
-  bg.lineTo(tailX, estH + 12);
-  bg.lineTo(tailX + 9, estH - 1);
+  bg.moveTo(tailX - 8, estH - 1);
+  bg.lineTo(tailX, estH + 11);
+  bg.lineTo(tailX + 8, estH - 1);
   bg.closePath();
-  bg.fill(isThought ? 0x2a2240 : 0x141c30, 0.96);
+  bg.fill(isThought ? 0x2a2240 : 0x141c30, 0.95);
 
   wrap.addChild(bg, nameTxt, bodyTxt);
 
-  /* 定位：立绘头顶 */
-  const bx = Math.max(BW / 2 + 10, Math.min(w - BW / 2 - 10, bone.root.x));
-  const by = bone.root.y - 320 - estH / 2;
-  wrap.position.set(bx - BW / 2, Math.max(24, by));
+  /* 定位：像素小人头顶（小人高约 24px*scale） */
+  const bx = Math.max(BW / 2 + 8, Math.min(w - BW / 2 - 8, pos.x));
+  const by = pos.y - 56 - estH / 2;
+  wrap.position.set(bx - BW / 2, Math.max(20, by));
   wrap.alpha = 0;
   wrap.scale.set(0.85);
   dialogLayer.addChild(wrap);
@@ -135,40 +129,17 @@ async function showBubble(who, type, text) {
   hideBubble();
 }
 
-/* ---- 场景 ---- */
-function setBg(name) {
-  currentBg = name;
-  sceneUpdater = drawScene(name, world, app.screen.width, app.screen.height);
-}
-function layout() {
-  stage.layout(app.screen.width, app.screen.height);
-}
-layout();
-
 /* ---- 主循环 ---- */
 app.ticker.add(t => {
   const dt = t.deltaMS;
   const dtSec = dt / 1000;
   updateTweens(dt);
-  stage.update(dtSec);
-  if (mode === 'map') pixelWorld.update(dtSec);
-  if (sceneUpdater && mode !== 'map') sceneUpdater(dtSec);
-});
-
-let resizeTimer = null;
-window.addEventListener('resize', () => {
-  clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(() => {
-    if (!running) setBg(currentBg);
-    layout();
-  }, 250);
+  pixelWorld.update(dtSec);
 });
 
 /* =====================================================
    剧本引擎（按当前分段）
 ===================================================== */
-const SECTION_BG = { village: 'hut', train: 'train', taxi: 'taxi', group: 'group' };
-
 function updateProgress() {
   const sec = SECTIONS[activeSection];
   const pct = Math.round(curIdx / sec.length * 100);
@@ -189,7 +160,6 @@ async function pushNarr(text, div, big) {
   UI.setSceneDark(true);
   hideBubble();
   UI.hideActionBar();
-  stage.dimAll();
   UI.pushHistory('narr', null, text);
   if (big) await UI.showFx(text, '');
   else await UI.showNarr(text, div);
@@ -197,7 +167,6 @@ async function pushNarr(text, div, big) {
 async function pushAction(text) {
   UI.setSceneDark(false);
   hideBubble();
-  stage.dimAll();
   UI.showActionBar(text);
   UI.pushHistory('act', null, text);
   await sleep(Math.max(1200, text.length * 32));
@@ -206,7 +175,6 @@ async function pushAction(text) {
 async function pushThought(id, text) {
   UI.setSceneDark(false);
   UI.hideActionBar();
-  stage.show(id, CHARACTERS[id]);
   UI.pushHistory('tht', id, text);
   await showBubble(id, 'tht', text);
 }
@@ -214,7 +182,6 @@ async function pushDialogue(id, text) {
   UI.setSceneDark(false);
   UI.hideActionBar();
   UI.addChip(id);
-  stage.show(id, CHARACTERS[id]);
   UI.pushHistory('dlg', id, text);
   await showBubble(id, 'dlg', text);
 }
@@ -241,7 +208,6 @@ async function advance() {
   curIdx++;
   saveState();
   updateProgress();
-  if (step.bg) setBg(step.bg);
 
   switch (step.t) {
     case 'narr':   await pushNarr(step.d, step.div, step.big); break;
@@ -251,20 +217,17 @@ async function advance() {
     case 'sys':    await UI.showSysTxt(step.d); break;
     case 'battle':
       hideBubble();
-      await runBattle({ app, world, stageLayer, fxLayer, setBg, get currentBg() { return currentBg; } });
-      stage.clear();
+      await runBattle({ app, pixelWorld, fxLayer });
       hideBubble();
       break;
     case 'endSection':
-      currentPlace = step.map;
       saveState();
       running = false;
-      if (step.next === 'map') {
-        await sleep(600);
-        showMap(currentPlace);
-      } else {
-        await sleep(600);
-        playSection(step.next);
+      await sleep(600);
+      if (step.next === 'move') {
+        await doAutoMove(step.to);
+      } else if (step.next === 'group') {
+        playSection('group');
       }
       return;
     case 'endChapter':
@@ -313,56 +276,60 @@ function resolvePending() {
 }
 
 /* =====================================================
-   像素开放地图 + 自由行走
+   剧情段调度（全自动，剧情固定）
 ===================================================== */
-function showMap(placeId) {
-  mode = 'map';
-  currentPlace = placeId;
-  stage.clear();
-  hideBubble();
-  UI.setNextBtn('', false);
-  const m = MAPS[placeId];
-  pixelWorld.setOnTrigger(onMapTrigger);
-  pixelWorld.loadMap(m.rows, m.meta, m.spawn);
-  updateBanner();
-}
-
-/* 走到触发点：站台 → 火车段；出租车点 → 出租车段 */
-function onMapTrigger(type) {
-  if (type === 'S') travelSection('train');
-  else if (type === 'C') travelSection('taxi');
-}
-
-function travelSection(key) {
-  mode = 'travel';
-  updateBanner(`正在前往【${PLACES.find(p => p.id === (key === 'train' ? 'songshan' : 'group')).name}】 ……`);
-  pixelWorld.hide();
-  playSection(key);
-}
-
+/* 播放一个剧情段：加载对应俯视场景 + 角色站位 */
 function playSection(key) {
   mode = 'story';
   activeSection = key;
   curIdx = 0;
-  pixelWorld.hide();
+  hideBubble();
+  const sc = SCENES[key];
+  if (sc) {
+    pixelWorld.loadScene(sc.rows, sc.meta, sc.cast);
+    currentPlace = key;
+  } else {
+    pixelWorld.hide();
+  }
   updateBanner();
-  if (!SECTIONS[key].some(s => s.bg)) setBg(SECTION_BG[key] || 'hut');
   updateProgress();
   UI.setNextBtn('开 始 ▸', true);
   $('nextBtn').disabled = false;
   advance();
 }
 
+/* 段间自动移动（剧情驱动，无需操作） */
+async function doAutoMove(target) {
+  UI.setSceneDark(false);
+  hideBubble();
+  UI.hideActionBar();
+  if (target === 'village_station') {
+    /* 山村：林逸自动走向站台 */
+    updateBanner('林逸背起行囊，向村口的火车站台走去……');
+    const tr = pixelWorld.findTrigger('S');
+    await pixelWorld.autoMoveTo(tr.x, tr.y);
+    updateBanner('踏上北上的列车……');
+    await sleep(800);
+    playSection('train');
+  } else if (target === 'songshan_taxi') {
+    /* 松山：林逸出站，自动走向出租车停靠点 */
+    const sc = SCENES.songshan;
+    pixelWorld.loadScene(sc.rows, sc.meta, sc.cast);
+    currentPlace = 'songshan';
+    updateBanner('松山市火车站 · 出站口……');
+    await sleep(1200);
+    updateBanner('林逸走向停在路边的出租车……');
+    const tr = pixelWorld.findTrigger('C');
+    await pixelWorld.autoMoveTo(tr.x, tr.y);
+    updateBanner('出租车驶向光明大道36号……');
+    await sleep(800);
+    playSection('taxi');
+  }
+}
+
 function updateBanner(text) {
   const b = $('mapBanner');
-  if (mode === 'map') {
-    const p = PLACES.find(x => x.id === currentPlace);
-    const hint = currentPlace === 'village'
-      ? '走到<b class="gold">站台</b>乘火车北上（也可以先进小屋看看）'
-      : '走到<b class="gold">出租车停靠点</b>，打车前往鹏展大厦';
-    b.innerHTML = `📍 <b>${p.name}</b>　—　WASD / 方向键 或 点击地面移动　·　${hint}`;
-    b.classList.add('on');
-  } else if (text) {
+  if (text) {
     b.innerHTML = text;
     b.classList.add('on');
   } else {
@@ -410,12 +377,7 @@ function startGame(resume) {
         currentPlace = s.place || 'village';
         UI.setEntered(s.entered || []);
         UI.renderAllChips();
-        /* 恢复场景背景 */
-        const sec = SECTIONS[activeSection];
-        for (let i = Math.max(0, curIdx - 1); i >= 0; i--) {
-          if (sec[i] && sec[i].bg) { setBg(sec[i].bg); break; }
-        }
-        playSection(activeSection, true);
+        playSection(activeSection);
         return;
       }
     } catch (e) { /* ignore */ }
@@ -430,7 +392,6 @@ function fullReset() {
   currentPlace = 'village';
   UI.resetEntered();
   UI.history.length = 0;
-  stage.clear();
   pixelWorld.hide();
   hideBubble();
   UI.hideActionBar();
@@ -449,35 +410,18 @@ $('modal').onclick = e => { if (e.target === e.currentTarget) UI.closeModal(); }
 document.addEventListener('closemodal', () => UI.closeModal());
 $('historyBtn').onclick = () => UI.toggleHistory();
 
-/* ---- 键盘：地图自由行走 + 剧情推进 ---- */
+/* ---- 键盘：剧情推进（剧情固定，无需操作选择） ---- */
 window.addEventListener('keydown', e => {
-  if (mode === 'map') {
-    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'a', 'd', 'w', 's'].includes(e.key)) {
-      pixelWorld.keyDown(e.key);
-      e.preventDefault();
-    }
-    return;
-  }
   if (e.key === 'Enter' || e.key === ' ') {
     if (!resolvePending() && !running && $('nextBtn').style.display !== 'none') advance();
   }
 });
-window.addEventListener('keyup', e => {
-  pixelWorld.keyUp(e.key);
-});
-
-/* ---- 点击地面移动 ---- */
-app.canvas.addEventListener('pointerdown', e => {
-  if (mode !== 'map') return;
-  const rect = app.canvas.getBoundingClientRect();
-  pixelWorld.tap(e.clientX - rect.left, e.clientY - rect.top);
-});
 
 /* 调试钩子（测试/调试用） */
 window.__game = {
-  onMapTrigger, showMap, travelSection, playSection,
+  playSection, doAutoMove,
   getState: () => ({ mode, currentPlace, activeSection, curIdx }),
-  getPlayer: () => pixelWorld.getPos()
+  getPlayer: () => pixelWorld.getCharPos('linYi')
 };
 
 checkSave();

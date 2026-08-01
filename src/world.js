@@ -6,7 +6,7 @@
    - 屋顶掀开：走近建筑屋顶渐隐
 ===================================================== */
 import { Container, Sprite, Texture } from 'pixi.js';
-import { buildMap, makeCharTextures, drawTaxiSprite, TILE } from './pixel.js';
+import { buildMap, makeCharTextures, drawTaxiSprite, drawTrainSprite, TILE } from './pixel.js';
 import { CHARACTERS } from './data.js';
 import { tween } from './tween.js';
 
@@ -69,16 +69,29 @@ export const SONGSHAN_ROWS = [
   '................L...............'
 ];
 
-/* 火车车厢（俯视：两排座椅 + 过道 + 车窗） */
-export const CARRIAGE_ROWS = [
-  'WWWWWWWWWWWWWWWW',
-  'WssssssssssssssW',
-  'WssssssssssssssW',
-  'WWWWWWWWWWWWWWWW',
-  '################',
-  'WssssssssssssssW',
-  'WssssssssssssssW',
-  'WWWWWWWWWWWWWWWW'
+/* 火车行驶大地图（俯视：山村站台 → 铁轨 → 松山市） */
+export const TRAIN_RIDE_ROWS = [
+  'RRRRR......TTT...............BBBB.....',
+  'RRRRR......T.T...............BBBB.....',
+  'RRRRR......T.T..............BBBBB.....',
+  'RRRRR......................BBBBB......',
+  '=====.....................BBBBB.......',
+  '......TTT..............TTT............',
+  '......T.T..............T.T............',
+  'rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr',
+  '.....................rrrrrrrrrrrrrrrrr',
+  '.....................rrrrrrrrrrrrrrrrr',
+  '..................========............',
+  '..................RRRRRRR.............',
+  '..................RRRRRRR.............',
+  '..................RRRRRRR.............'
+];
+
+/* 火车行驶路径（tile 坐标，参考俯视火车 demo：可转弯） */
+export const TRAIN_PATH = [
+  { x: 4, y: 7 },
+  { x: 24, y: 7 },
+  { x: 31, y: 10 }
 ];
 
 /* 出租车内（俯视：仪表台 + 前排 + 后排） */
@@ -134,12 +147,13 @@ export const SCENES = {
     ]
   },
   train: {
-    rows: CARRIAGE_ROWS, meta: null, name: '北上列车 · 车厢',
+    rows: TRAIN_RIDE_ROWS, meta: null, name: '北上列车 · 行驶中',
+    train: true,
     cast: [
-      { id: 'linYi', x: 2, y: 4, dir: 'right' },
-      { id: 'mazi', x: 6, y: 4, dir: 'right' },
-      { id: 'pingtou', x: 8, y: 4, dir: 'left' },
-      { id: 'yanjing', x: 13, y: 4, dir: 'left' }
+      { id: 'linYi', x: 1, y: 8, dir: 'right' },
+      { id: 'mazi', x: 1, y: 8, dir: 'right' },
+      { id: 'pingtou', x: 1, y: 8, dir: 'right' },
+      { id: 'yanjing', x: 1, y: 8, dir: 'right' }
     ]
   },
   taxi: {
@@ -158,6 +172,11 @@ export const SCENES = {
     ]
   }
 };
+
+/* 方向 → 纹理键（left/right 共用 side，镜像区分朝向） */
+function dirKey(d) {
+  return (d === 'left' || d === 'right') ? 'side' : (d || 'down');
+}
 
 /* ================= 像素世界 ================= */
 export class PixelWorld {
@@ -183,8 +202,11 @@ export class PixelWorld {
   /* ---- 加载场景（字符画 + 角色站位） ---- */
   loadScene(rows, meta, cast) {
     this.container.removeChildren();
+    this.player = null;
+    this.textures = {};
+    this.npcs = new Map();
     this._meta = meta || {};
-    this.map = buildMap(rows, meta);
+    this.map = buildMap(rows, meta || {});
     const s = this.scale;
 
     this.ground = new Sprite(this.map.ground);
@@ -203,13 +225,12 @@ export class PixelWorld {
     this.container.addChild(this.object, this.roof);
 
     /* 角色：主角 + NPC */
-    this.textures = {};
-    this.npcs = new Map();
     (cast || []).forEach(ch => {
       const cfg = CHARACTERS[ch.id];
       if (!cfg) return;
       const tex = makeCharTextures(cfg);
-      const spr = new Sprite(tex[ch.dir === 'left' ? 'side' : ch.dir][0]);
+      const dk = dirKey(ch.dir);
+      const spr = new Sprite(tex[dk][0]);
       spr.anchor.set(0.5, 0.82);
       spr.scale.set(s);
       spr.position.set((ch.x + 0.5) * TILE * s, (ch.y + 1) * TILE * s);
@@ -232,12 +253,104 @@ export class PixelWorld {
     this.active = true;
   }
 
-  /* ---- 角色像素世界坐标（气泡定位） ---- */
+  /* ---- 角色像素世界坐标（气泡定位，含火车乘客） ---- */
   getCharPos(id) {
+    if (this.train && this.train.passengers.has(id)) {
+      const spr = this.train.passengers.get(id).sprite;
+      const gp = spr.getGlobalPosition();
+      return { x: gp.x, y: gp.y };
+    }
     if (id === 'linYi' && this.player) return { x: this.px * this.scale, y: this.py * this.scale };
     const n = this.npcs.get(id);
     if (n) return { x: n.x * this.scale, y: n.y * this.scale };
     return null;
+  }
+
+  /* =====================================================
+     火车行驶（俯视，参考轨道移动 demo）
+  ===================================================== */
+  loadTrainScene(rows, meta, path, passengerIds, trainScale) {
+    this.loadScene(rows, meta, []);
+    /* 火车容器 */
+    const tc = new Container();
+    this.container.addChild(tc);
+    const sprite = new Sprite(Texture.from(drawTrainSprite()));
+    sprite.anchor.set(0.5, 0.5);
+    sprite.scale.set(trainScale || 2.4);
+    tc.addChild(sprite);
+
+    /* 乘客：小人站在车顶（比火车小），随火车移动 */
+    const passengers = new Map();
+    const offsets = [-11, -4, 4, 11];   // 车顶横向站位（局部 px）
+    passengerIds.forEach((id, i) => {
+      const cfg = CHARACTERS[id];
+      if (!cfg) return;
+      const tex = makeCharTextures(cfg);
+      const spr = new Sprite(tex.side[0]);
+      spr.anchor.set(0.5, 0.82);
+      spr.scale.set(this.scale * 0.9);
+      spr.x = offsets[i] * (trainScale || 2.4);
+      spr.y = -2;
+      tc.addChild(spr);
+      passengers.set(id, { sprite: spr, tex, dir: 'right' });
+    });
+
+    this.train = {
+      container: tc, sprite, path: path.map(p => ({ x: (p.x + 0.5) * TILE * this.scale, y: (p.y + 1) * TILE * this.scale })),
+      pointIdx: 1, speed: 40, dir: 'right', paused: false, passengers
+    };
+    const p0 = this.train.path[0];
+    tc.position.set(p0.x, p0.y);
+    this._trainMoved = false;
+  }
+
+  /* 每帧推进火车（参考 demo：沿路径点移动 + 朝向旋转） */
+  updateTrain(dtSec) {
+    const tr = this.train;
+    if (!tr || tr.paused) return;
+    const target = tr.path[tr.pointIdx];
+    const dx = target.x - tr.container.x;
+    const dy = target.y - tr.container.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < tr.speed * dtSec) {
+      tr.container.position.set(target.x, target.y);
+      tr.pointIdx++;
+      if (tr.pointIdx >= tr.path.length) {
+        tr.paused = true;                 // 到站
+        tr.arrived = true;
+      }
+    } else {
+      tr.container.x += (dx / dist) * tr.speed * dtSec;
+      tr.container.y += (dy / dist) * tr.speed * dtSec;
+      if (Math.abs(dx) > Math.abs(dy)) tr.dir = dx > 0 ? 'right' : 'left';
+      else tr.dir = dy > 0 ? 'down' : 'up';
+    }
+    /* 车体朝向：横向 0°，纵向 90° */
+    tr.container.rotation = (tr.dir === 'up' || tr.dir === 'down') ? Math.PI / 2 : 0;
+    this._trainMoved = true;
+  }
+
+  pauseTrain(on) { if (this.train) this.train.paused = !!on; }
+  trainArrived() { return !!(this.train && this.train.arrived); }
+  getTrainPos() {
+    if (!this.train) return null;
+    const gp = this.train.container.getGlobalPosition();
+    return { x: gp.x, y: gp.y };
+  }
+
+  /* 屏幕坐标 NPC（战斗用：黑曼巴出现在火车上） */
+  addNpcScreen(id, sx, sy, dir) {
+    const cfg = CHARACTERS[id];
+    if (!cfg) return null;
+    const tex = makeCharTextures(cfg);
+    const spr = new Sprite(tex[dirKey(dir)][0]);
+    spr.anchor.set(0.5, 0.82);
+    spr.scale.set(this.scale);
+    spr.position.set(sx, sy);
+    this.container.addChild(spr);
+    const obj = { id, sprite: spr, tex, x: sx / this.scale, y: sy / this.scale, dir: dir || 'down', animT: 0 };
+    this.npcs.set(id, obj);
+    return obj;
   }
 
   /* =====================================================
@@ -310,6 +423,7 @@ export class PixelWorld {
 
   /* ticker 推进自动移动 */
   updateMove(dtSec) {
+    if (!this.player) return;
     const mv = this._move;
     if (!mv) return;
     mv.t += dtSec;
@@ -348,6 +462,7 @@ export class PixelWorld {
   update(dtSec) {
     if (!this.active) return;
     this.updateMove(dtSec);
+    this.updateTrain(dtSec);
     /* NPC 待机微动（呼吸） */
     this.npcs.forEach(n => { n.animT += dtSec; });
     this.updateRoof();
@@ -356,8 +471,9 @@ export class PixelWorld {
   /* ---- 角色帧同步 ---- */
   syncSprite() {
     if (!this.player) return;
-    const key = this.dir === 'left' ? 'side' : this.dir;
+    const key = dirKey(this.dir);
     const frames = this.textures[key];
+    if (!frames) return;
     const frame = this.moving ? (Math.floor(this.animT * 7) % 4) : 0;
     this.player.sprite.texture = frames[frame];
     this.player.sprite.scale.x = (this.dir === 'left' ? -1 : 1) * this.scale;
@@ -398,7 +514,7 @@ export class PixelWorld {
     const cfg = CHARACTERS[id];
     if (!cfg) return null;
     const tex = makeCharTextures(cfg);
-    const spr = new Sprite(tex[dir === 'left' ? 'side' : dir][0]);
+    const spr = new Sprite(tex[dirKey(dir)][0]);
     spr.anchor.set(0.5, 0.82);
     spr.scale.set(this.scale);
     const obj = { id, sprite: spr, tex, x: (x + 0.5) * TILE, y: (y + 1) * TILE, dir, animT: 0 };
@@ -412,27 +528,38 @@ export class PixelWorld {
     if (n) { this.container.removeChild(n.sprite); this.npcs.delete(id); }
   }
   syncNpcSprite(n) {
-    const key = n.dir === 'left' ? 'side' : n.dir;
+    const key = dirKey(n.dir);
     n.sprite.texture = n.tex[key][0];
     n.sprite.scale.x = (n.dir === 'left' ? -1 : 1) * this.scale;
     n.sprite.position.set(n.x * this.scale, n.y * this.scale);
+  }
+  /* 角色对象（含火车乘客） */
+  getCharObj(id) {
+    if (this.train && this.train.passengers.has(id)) return this.train.passengers.get(id);
+    if (id === 'linYi') return this.player;
+    return this.npcs.get(id) || null;
   }
   /* 角色屏幕坐标 */
   charScreenPos(id) {
     const p = this.getCharPos(id);
     return p || null;
   }
-  /* 移动角色到屏幕坐标（tween，用于攻击冲撞） */
-  moveCharTo(id, sx, sy, dur) {
-    const n = id === 'linYi' ? this.player : this.npcs.get(id);
-    if (!n) return Promise.resolve();
-    return new Promise(res => {
-      tween(n.sprite.position, { x: sx, y: sy }, dur, { ease: 'easeOut', onDone: res });
+  /* 移动角色到屏幕坐标（tween，用于攻击冲撞；火车乘客自动转局部坐标） */
+  async moveCharTo(id, sx, sy, dur) {
+    const n = this.getCharObj(id);
+    if (!n) return;
+    let tx = sx, ty = sy;
+    if (this.train && this.train.passengers.has(id)) {
+      const lp = this.train.container.toLocal({ x: sx, y: sy });
+      tx = lp.x; ty = lp.y;
+    }
+    await new Promise(res => {
+      tween(n.sprite.position, { x: tx, y: ty }, dur, { ease: 'easeOut', onDone: res });
     });
   }
   /* 角色抖动 */
   shakeChar(id, amp = 9) {
-    const n = id === 'linYi' ? this.player : this.npcs.get(id);
+    const n = this.getCharObj(id);
     if (!n) return;
     const x0 = n.sprite.x;
     tween(n.sprite, { x: x0 - amp }, 55, { ease: 'easeOut', onDone: () =>
@@ -442,13 +569,13 @@ export class PixelWorld {
   }
   /* 角色倒地（旋转+淡出） */
   fallChar(id, opts = {}) {
-    const n = id === 'linYi' ? this.player : this.npcs.get(id);
+    const n = this.getCharObj(id);
     if (!n) return;
     tween(n.sprite, { rotation: 1.35, alpha: 0.55 }, 600, { ease: 'easeOutBack' });
     if (opts.onDone) setTimeout(opts.onDone, 650);
   }
   reviveChar(id) {
-    const n = id === 'linYi' ? this.player : this.npcs.get(id);
+    const n = this.getCharObj(id);
     if (!n) return;
     tween(n.sprite, { rotation: 0, alpha: 1 }, 450, { ease: 'easeOutBack' });
   }
@@ -460,6 +587,7 @@ export class PixelWorld {
     this.container.removeChildren();
     this.player = null;
     this.npcs.clear();
+    this.train = null;
   }
 }
 

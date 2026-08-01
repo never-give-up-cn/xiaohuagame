@@ -129,7 +129,8 @@ const TILES = {
   'L': { walk: false },   // 路灯
   'W': { walk: false },   // 车窗/墙
   's': { walk: false },   // 座椅
-  'k': { walk: false }    // 仪表台
+  'k': { walk: false },   // 仪表台
+  'r': { walk: false }    // 铁轨（火车专用，不可行走）
 };
 
 export function parseMap(rows) {
@@ -258,6 +259,17 @@ function drawGroundTile(c, ch, x, y, seed) {
       c.fillRect(x + 2, y + 2, TILE - 4, TILE - 4);
       break;
     }
+    case 'r': {
+      /* 铁轨（俯视）：路基 + 枕木 + 钢轨 */
+      c.fillStyle = '#4a4238';
+      c.fillRect(x, y, TILE, TILE);
+      c.fillStyle = '#6b5540';
+      for (let i = 2; i < TILE; i += 5) c.fillRect(x, y + i, TILE, 2);
+      c.fillStyle = '#9aa0a6';
+      c.fillRect(x, y + 2, TILE, 1);
+      c.fillRect(x, y + TILE - 3, TILE, 1);
+      break;
+    }
     default:
       c.fillStyle = '#4e7a3a';
       c.fillRect(x, y, TILE, TILE);
@@ -343,6 +355,7 @@ function drawRoof(c, x, y, w, h, color, ridge) {
    { houses: [{x,y}], station: {x,y} | null, tower: {x,y} | null, lamps: [[x,y]...] }
 ===================================================== */
 export function buildMap(rows, meta) {
+  meta = meta || {};
   const parsed = parseMap(rows);
   const w = parsed.w, h = parsed.h;
   const W = w * TILE, H = h * TILE;
@@ -414,5 +427,35 @@ export function drawTaxiSprite() {
   c.fillRect(18, 9, 5, 4);
   c.fillStyle = '#f0c75e';
   c.fillRect(10, 5, 5, 2);
+  return cv;
+}
+
+/* 俯视火车像素图（车体横向长条，比人物大；人物站在车顶上） */
+export function drawTrainSprite() {
+  const cv = document.createElement('canvas');
+  cv.width = 30; cv.height = 14;
+  const c = cv.getContext('2d');
+  c.imageSmoothingEnabled = false;
+  /* 车体 */
+  c.fillStyle = '#b02f2f';
+  c.fillRect(1, 2, 28, 10);
+  c.strokeStyle = '#6a1616';
+  c.lineWidth = 2;
+  c.strokeRect(2, 3, 26, 8);
+  /* 车顶细节：通风口 + 车灯 */
+  c.fillStyle = '#8a2020';
+  c.fillRect(5, 5, 5, 3);
+  c.fillRect(19, 5, 6, 3);
+  c.fillStyle = '#f0c75e';
+  c.fillRect(2, 5, 2, 2);
+  c.fillRect(26, 5, 2, 2);
+  /* 车轮（车底两侧） */
+  c.fillStyle = '#222222';
+  c.fillRect(3, 12, 5, 2);
+  c.fillRect(13, 12, 5, 2);
+  c.fillRect(22, 12, 5, 2);
+  c.fillRect(3, 0, 5, 2);
+  c.fillRect(13, 0, 5, 2);
+  c.fillRect(22, 0, 5, 2);
   return cv;
 }

@@ -103,9 +103,10 @@ export async function runBattle(ctx) {
   showBattleLogWrap(true);
   clearBattleLog();
 
-  /* 黑曼巴登场：出现在场景过道中央 */
-  const mambaX = 9, mambaY = 4;
-  pixelWorld.addNpc('heimamba', mambaX, mambaY, 'down');
+  /* 黑曼巴登场：出现在当前场景（火车上/车厢中），战斗期间火车暂停 */
+  pixelWorld.pauseTrain(true);
+  const tp = pixelWorld.getTrainPos();
+  pixelWorld.addNpcScreen('heimamba', tp ? tp.x + 36 : app.screen.width * 0.7, (tp ? tp.y : app.screen.height * 0.7), 'left');
   await sleep(500);
 
   /* 双方初始位置（屏幕坐标） */
@@ -195,9 +196,10 @@ export async function runBattle(ctx) {
   }
   battleMsg('');
 
-  /* 黑曼巴退场 */
+  /* 黑曼巴退场，火车恢复行驶 */
   await sleep(600);
   pixelWorld.removeNpc('heimamba');
+  pixelWorld.pauseTrain(false);
   showBattleLogWrap(false);
   await sleep(300);
 }

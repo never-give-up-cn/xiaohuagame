@@ -4,7 +4,7 @@
 ===================================================== */
 import { Application, Container, Graphics, Text as PText } from 'pixi.js';
 import { SECTIONS, CHARACTERS } from './data.js';
-import { PixelWorld, SCENES } from './world.js';
+import { PixelWorld, SCENES, TRAIN_PATH } from './world.js';
 import { runBattle } from './battle.js';
 import { updateTweens, tween } from './tween.js';
 import * as UI from './ui.js';
@@ -286,8 +286,14 @@ function playSection(key) {
   hideBubble();
   const sc = SCENES[key];
   if (sc) {
-    pixelWorld.loadScene(sc.rows, sc.meta, sc.cast);
-    currentPlace = key;
+    if (sc.train) {
+      /* 火车行驶场景：人物坐在火车车顶上 */
+      pixelWorld.loadTrainScene(sc.rows, sc.meta, TRAIN_PATH, sc.cast.map(c => c.id));
+      currentPlace = key;
+    } else {
+      pixelWorld.loadScene(sc.rows, sc.meta, sc.cast);
+      currentPlace = key;
+    }
   } else {
     pixelWorld.hide();
   }
@@ -312,7 +318,9 @@ async function doAutoMove(target) {
     await sleep(800);
     playSection('train');
   } else if (target === 'songshan_taxi') {
-    /* 松山：林逸出站，自动走向出租车停靠点 */
+    /* 火车到站：下车 → 出站 → 打车 */
+    updateBanner('列车缓缓停靠在松山站，乘客们陆续下车……');
+    await sleep(1600);
     const sc = SCENES.songshan;
     pixelWorld.loadScene(sc.rows, sc.meta, sc.cast);
     currentPlace = 'songshan';
@@ -420,8 +428,16 @@ window.addEventListener('keydown', e => {
 /* 调试钩子（测试/调试用） */
 window.__game = {
   playSection, doAutoMove,
+  getPixelWorld: () => pixelWorld,
   getState: () => ({ mode, currentPlace, activeSection, curIdx }),
-  getPlayer: () => pixelWorld.getCharPos('linYi')
+  getPlayer: () => pixelWorld.getCharPos('linYi'),
+  getTrainInfo: () => pixelWorld.getTrainPos(),
+  getWorldInfo: () => ({
+    px: pixelWorld.px, py: pixelWorld.py,
+    mapW: pixelWorld.map ? pixelWorld.map.w : null,
+    mapH: pixelWorld.map ? pixelWorld.map.h : null,
+    triggers: pixelWorld.map ? pixelWorld.map.triggers : null
+  })
 };
 
 checkSave();

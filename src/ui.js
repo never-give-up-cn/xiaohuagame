@@ -98,6 +98,17 @@ export function setAutoVisual(on, label) {
   $('autoBtn').classList.toggle('on', !!on);
 }
 
+/* ---- 顶部剧情横幅 ---- */
+export function updateBanner(text) {
+  const b = $('mapBanner');
+  if (text) {
+    b.innerHTML = text;
+    b.classList.add('on');
+  } else {
+    b.classList.remove('on');
+  }
+}
+
 /* ---- 战斗日志（DOM 浮层） ---- */
 export function battleLogMsg(cls, whoName, color, text) {
   const log = $('battleLog');

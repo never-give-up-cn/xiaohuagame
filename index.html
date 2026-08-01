@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>校花的贴身高手 · 第一章 神奇的任务（PixiJS 引擎版）</title>
+<title>校花的贴身高手 · 第一章 神奇的任务</title>
 <link rel="stylesheet" href="./src/style.css">
-<script type="module" src="./src/main.js"></script>
+<script type="module" src="./src/game.js"></script>
 </head>
 <body>
 <div id="app">
@@ -15,37 +15,33 @@
       <span class="book">《校花的贴身高手》</span>
       <span class="sep"></span>
       <span class="chap">第一章 · 神奇的任务</span>
-      <span class="tag-engine">PixiJS</span>
     </div>
     <div id="progressWrap">
-      <span class="ptext" id="progressText">0%</span>
+      <span class="ptext">章节</span>
       <div id="progressBar"><i id="progressFill"></i></div>
     </div>
   </header>
 
   <div id="charBar"></div>
 
-  <!-- 游戏场景（Pixi canvas 由 main.js 注入） -->
+  <!-- 游戏画面（纯 canvas 2D，demo 风格） -->
   <main id="gameArea">
+    <canvas id="gameCanvas" width="1200" height="600"></canvas>
     <div id="mapBanner"></div>
-    <div id="sceneDark"></div>
-    <div id="uiFx"></div>
-    <div id="actionBar"></div>
     <button id="historyBtn" title="对话记录">📜</button>
     <div id="historyPanel"><div class="h-empty">（对话记录将显示在这里）</div></div>
     <div id="battleLogWrap">
       <div id="battleHp">
         <div class="hpRow"><span class="hpName">林逸</span><div class="hpBar"><i id="hpFillP"></i></div></div>
-        <div class="hpRow"><span class="hpName">黑曼巴</span><div class="hpBar e"><i id="hpFillE"></i></div></div>
+        <div class="hpRow e"><span class="hpName">黑曼巴</span><div class="hpBar e"><i id="hpFillE"></i></div></div>
       </div>
-      <div id="battleMsg"></div>
       <div id="battleLog"></div>
     </div>
   </main>
 
   <footer>
     <div id="footerBar">
-      <button id="autoBtn" title="开启后对话自动播放，无需点击">⏩ 自动对话</button>
+      <button id="autoBtn" title="开启后对话自动播放">⏩ 自动对话</button>
       <button id="nextBtn">继 续 ▸</button>
     </div>
   </footer>
@@ -67,7 +63,6 @@
     <button class="btnGhost" id="btnContinue" style="display:none">继续上次进度</button>
     <button class="btnGhost" id="btnReset" style="display:none">重新开始</button>
   </div>
-  <div class="engine-note">⚙ 引擎：PixiJS 8 · WebGL 渲染 · 代码骨骼动画</div>
 </div>
 
 <!-- 角色详情弹窗 -->

@@ -1,365 +1,221 @@
 /* =====================================================
-   像素开放地图系统（全自动，剧情驱动）
-   - 俯视像素 tile 场景：山村 / 松山 / 火车车厢 / 出租车内 / 大厦门口
-   - 像素小人：主角 + NPC（站定位置，可头顶气泡对话）
-   - BFS 自动寻路：autoMoveTo 驱动剧情移动（走路动画）
-   - 屋顶掀开：走近建筑屋顶渐隐
+   稀疏无限世界地图（参考正交载具 demo）
+   - 瓦片稀疏存储：Map<"x,y", 类型>，剧情解锁区域才生成
+   - 初始区域：火车站 / 停车场 / 高速起始段（demo 地图）
+   - 剧情解锁：向东西南北拓展（村庄/隧道/服务区/集镇/山路/收费站/森林预留）
+   - 固定视口 + 镜头跟随（角色/载具）
 ===================================================== */
-import { Container, Sprite, Texture } from 'pixi.js';
-import { buildMap, makeCharTextures, drawTaxiSprite, drawTrainSprite, TILE } from './pixel.js';
+import { TILE, hash2, getCharFrames } from './pixel.js';
 import { CHARACTERS } from './data.js';
-import { tween } from './tween.js';
 
-/* ================= 地图数据（字符画） ================= */
-/* H=小屋  R=站台  B=大厦/楼体  T=树  ~=水  F=栅栏  L=路灯
-   #=道路  =站台地面  S=触发点  C=触发点(出租车)  .=草地  ,=深草
-   W=车窗/墙  s=座椅  k=仪表台  d=门口地面 */
-
-export const VILLAGE_ROWS = [
-  '..TTT.......TT........~~~~~.....',
-  '..T.T.......TT........~~~~~.....',
-  '..T.T......HHH........~~~~~.....',
-  '...........H,H........~~~.......',
-  '...........HdH........~~~.......',
-  '..TTT........d..........~~......',
-  '..T.T...........................',
-  '..T.T...........................',
-  '........TTT.......TT..........TT',
-  '....TT..T.T.......T.T........T.T',
-  '....T.T..T.T.......TT.........TT',
-  '......T.....................F...',
-  '..#..TTTT.....TTT.........F..F..',
-  '..#..T..T.....T.T..........FF...',
-  '..#...TT.......T..............F.',
-  '..#.....................F..F....',
-  '..#.....TTTTT.........F..F..F...',
-  '..#.....T...T.........F..F......',
-  '..#......T..T............F......',
-  '..#......T..T.......RRRRR.......',
-  '..##.......TT.......RRRRR..=S=..',
-  '..##..............RRRRRRR.......',
-  '..###....................TT.....',
-  '..####...............TT...T.....',
-  '.....................T....T.....'
-];
-
-export const SONGSHAN_ROWS = [
-  'RRRRR........TTT.......TTTT.....',
-  'RRRRR...TT...T.T......T....T....',
-  'RRRRR...TT...T.T.......TTTT.....',
-  'RRRRR............TTT............',
-  'RRRRR...........T...T...........',
-  '.....=...........T...T....TT....',
-  '......=...................T.T...',
-  '.......=...................T....',
-  '..C....=...........TTTT.........',
-  '..CC...=...........T..T.........',
-  '.......=............TT..........',
-  '................................',
-  '...TT..........B....L...TTTT....',
-  '...T.T........BBB....L...T..T...',
-  '....T.........BBBB........T.....',
-  '................................',
-  '...L..........BB...........TT...',
-  '...L..........BB..........T.T...',
-  '...L.........BBBB...........T...',
-  'TT...........BBBB......TTT......',
-  'T.T..........BBBB......T.T......',
-  'TT..............L.......T.......',
-  '................L...............'
-];
-
-/* 火车行驶大地图（俯视：山村站台 → 铁轨 → 松山市） */
-export const TRAIN_RIDE_ROWS = [
-  'RRRRR......TTT...............BBBB.....',
-  'RRRRR......T.T...............BBBB.....',
-  'RRRRR......T.T..............BBBBB.....',
-  'RRRRR......................BBBBB......',
-  '=====.....................BBBBB.......',
-  '......TTT..............TTT............',
-  '......T.T..............T.T............',
-  'rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr',
-  '.....................rrrrrrrrrrrrrrrrr',
-  '.....................rrrrrrrrrrrrrrrrr',
-  '..................========............',
-  '..................RRRRRRR.............',
-  '..................RRRRRRR.............',
-  '..................RRRRRRR.............'
-];
-
-/* 火车行驶路径（tile 坐标，参考俯视火车 demo：可转弯） */
-export const TRAIN_PATH = [
-  { x: 4, y: 7 },
-  { x: 24, y: 7 },
-  { x: 31, y: 10 }
-];
-
-/* 出租车内（俯视：仪表台 + 前排 + 后排） */
-export const TAXI_ROWS = [
-  'WWWWWWWWWW',
-  'kkkkkkkkkk',
-  'd.........',
-  'd.........',
-  'd.........',
-  'd.........',
-  'd.........',
-  'd.........'
-];
-
-/* 大厦门口（俯视：楼体 + 大门 + 门前广场） */
-export const GROUP_ROWS = [
-  'BBBBBBBBBBBB',
-  'BBBBBBBBBBBB',
-  'dddddddddddd',
-  '............',
-  '............',
-  '............',
-  '............',
-  '............',
-  '............',
-  '............'
-];
-
-/* 建筑元数据（tile 坐标） */
-const META_VILLAGE = {
-  houses: [{ x: 11, y: 2 }],
-  station: { x: 23, y: 19 }
+/* ---- 瓦片类型（与 demo 一致） ---- */
+export const T = {
+  GRASS: 0, ROAD: 1, WALL: 2, FLOOR: 3, RAIL: 6, STATION: 7, HIGHWAY: 8, CARPARK: 9,
+  TREE: 10, WATER: 11, FENCE: 12, LAMP: 13, HOUSE: 14, TOWER: 15, PLATFORM: 16, BUSH: 17
 };
-const META_SONGSHAN = {
-  station: { x: 0, y: 0 },
-  tower: { x: 13, y: 12 },
-  taxi: { x: 1, y: 8 }
-};
+const WALKABLE = new Set([T.GRASS, T.ROAD, T.FLOOR, T.STATION, T.CARPARK, T.PLATFORM, T.BUSH, T.RAIL]);
+export function isWalkable(t) { return WALKABLE.has(t); }
 
-/* 段 → 场景 + 角色站位（cast: [{id, x, y, dir}] tile 坐标） */
-export const SCENES = {
-  village: {
-    rows: VILLAGE_ROWS, meta: META_VILLAGE, name: '山村',
-    cast: [
-      { id: 'linYi', x: 7, y: 8, dir: 'right' },
-      { id: 'linOld', x: 12, y: 6, dir: 'down' }
-    ]
-  },
-  songshan: {
-    rows: SONGSHAN_ROWS, meta: META_SONGSHAN, name: '松山市火车站',
-    cast: [
-      { id: 'linYi', x: 1, y: 7, dir: 'right' }
-    ]
-  },
-  train: {
-    rows: TRAIN_RIDE_ROWS, meta: null, name: '北上列车 · 行驶中',
-    train: true,
-    cast: [
-      { id: 'linYi', x: 1, y: 8, dir: 'right' },
-      { id: 'mazi', x: 1, y: 8, dir: 'right' },
-      { id: 'pingtou', x: 1, y: 8, dir: 'right' },
-      { id: 'yanjing', x: 1, y: 8, dir: 'right' }
-    ]
-  },
-  taxi: {
-    rows: TAXI_ROWS, meta: null, name: '出租车内',
-    cast: [
-      { id: 'linYi', x: 4, y: 5, dir: 'up' },
-      { id: 'driver', x: 1, y: 2, dir: 'up' }
-    ]
-  },
-  group: {
-    rows: GROUP_ROWS, meta: null, name: '鹏展大厦 · 门口',
-    cast: [
-      { id: 'linYi', x: 5, y: 8, dir: 'up' },
-      { id: 'baoanA', x: 3, y: 4, dir: 'down' },
-      { id: 'baoanB', x: 8, y: 4, dir: 'down' }
-    ]
-  }
-};
+/* =====================================================
+   稀疏瓦片存储
+===================================================== */
+const tiles = new Map();
+const unlocked = new Set();
+const key = (x, y) => x + ',' + y;
 
-/* 方向 → 纹理键（left/right 共用 side，镜像区分朝向） */
-function dirKey(d) {
-  return (d === 'left' || d === 'right') ? 'side' : (d || 'down');
+export function getTile(x, y) { return tiles.get(key(x, y)) ?? T.GRASS; }
+export function setTile(x, y, t) { tiles.set(key(x, y), t); }
+export function isUnlocked(name) { return unlocked.has(name); }
+export function unlockRegion(name) {
+  if (unlocked.has(name)) return;
+  unlocked.add(name);
+  const g = REGIONS[name];
+  if (g && g.gen) g.gen();
 }
 
-/* ================= 像素世界 ================= */
-export class PixelWorld {
-  constructor(container, app) {
-    this.container = container;
-    this.app = app;
-    this.map = null;
-    this.player = null;
-    this.textures = null;
-    this.npcs = new Map();       // id -> {sprite, tex, x, y, dir}
+/* ---- 铺一块区域（rect 内填默认类型） ---- */
+function fillRect(x0, y0, x1, y1, t) {
+  for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) setTile(x, y, t);
+}
+
+/* =====================================================
+   区域生成器
+===================================================== */
+/* ---- 初始区域：火车站 + 停车场 + 高速起始段（demo 地图 30x11 稀疏化） ---- */
+function genStationArea() {
+  /* 外围墙 */
+  fillRect(0, 0, 29, 0, T.WALL);
+  fillRect(0, 10, 29, 10, T.WALL);
+  fillRect(0, 0, 0, 10, T.WALL);
+  fillRect(29, 0, 29, 10, T.WALL);
+  /* 站房（左上） */
+  fillRect(3, 2, 5, 5, T.WALL);
+  fillRect(4, 3, 4, 4, T.FLOOR);
+  /* 站台 + 铁轨 */
+  fillRect(7, 2, 22, 2, T.STATION);
+  fillRect(7, 6, 22, 6, T.STATION);
+  fillRect(8, 3, 22, 5, T.RAIL);
+  /* 站台端点 */
+  setTile(7, 3, T.STATION); setTile(7, 4, T.STATION); setTile(7, 5, T.STATION);
+  setTile(22, 3, T.STATION); setTile(22, 4, T.STATION); setTile(22, 5, T.STATION);
+  /* 停车场 */
+  fillRect(3, 7, 8, 8, T.CARPARK);
+  /* 停车场道路 → 高速 */
+  fillRect(9, 7, 22, 8, T.ROAD);
+  /* 高速起始段 */
+  fillRect(0, 9, 29, 9, T.HIGHWAY);
+  /* 装饰 */
+  setTile(2, 1, T.TREE); setTile(1, 2, T.TREE); setTile(24, 1, T.TREE); setTile(26, 2, T.TREE);
+  setTile(2, 6, T.LAMP); setTile(25, 6, T.LAMP);
+  setTile(1, 4, T.BUSH); setTile(27, 4, T.BUSH);
+  /* 草地基底 */
+  for (let x = 1; x <= 28; x++) for (let y = 1; y <= 8; y++) {
+    if (getTile(x, y) === undefined) {
+      const r = hash2(x, y, 2);
+      setTile(x, y, r < 0.04 ? T.TREE : T.GRASS);
+    }
+  }
+  /* 高速连接口 */
+  setTile(3, 8, T.ROAD); setTile(8, 8, T.ROAD);
+}
+
+/* ---- 鹏展大厦（第一章终点，高速向东延伸后解锁） ---- */
+function genTower() {
+  /* 高速延伸 30..44 */
+  for (let x = 30; x <= 44; x++) {
+    setTile(x, 9, T.HIGHWAY);
+    for (let y = 6; y <= 12; y++) {
+      if (getTile(x, y) === undefined) {
+        const r = hash2(x, y, 9);
+        setTile(x, y, r < 0.12 ? T.TREE : T.GRASS);
+      }
+    }
+    setTile(x, 8, T.GRASS); setTile(x, 10, T.GRASS);
+  }
+  /* 大厦 + 门前广场 */
+  fillRect(36, 5, 41, 9, T.TOWER);
+  fillRect(34, 10, 43, 10, T.PLATFORM);
+  fillRect(34, 11, 43, 11, T.ROAD);
+  /* 高速出口 */
+  setTile(36, 9, T.HIGHWAY);
+}
+
+/* ---- 预留区域（第二章剧情解锁） ---- */
+function genVillage() {
+  for (let x = -16; x <= -1; x++) for (let y = -12; y <= 8; y++) {
+    const r = hash2(x, y, 1);
+    setTile(x, y, r < 0.12 ? T.TREE : (r < 0.18 ? T.BUSH : T.GRASS));
+  }
+  fillRect(-12, -10, -9, -7, T.WATER);
+  fillRect(-6, -2, -4, 0, T.HOUSE);
+  setTile(-5, 1, T.PLATFORM);
+}
+function genTunnel() {
+  for (let x = 46; x <= 60; x++) {
+    for (let y = 6; y <= 12; y++) {
+      setTile(x, y, T.WALL);
+      if (y === 9) setTile(x, y, T.HIGHWAY);
+    }
+  }
+  for (let x = 42; x <= 46; x++) for (let y = 6; y <= 12; y++) {
+    if (getTile(x, y) === undefined) setTile(x, y, hash2(x, y, 11) < 0.15 ? T.TREE : T.GRASS);
+  }
+}
+function genService() {
+  for (let x = 48; x <= 58; x++) for (let y = 4; y <= 14; y++) {
+    if (getTile(x, y) === undefined) setTile(x, y, T.GRASS);
+  }
+  fillRect(50, 6, 56, 12, T.FLOOR);
+  fillRect(50, 6, 56, 6, T.WALL);
+  fillRect(50, 12, 56, 12, T.WALL);
+  fillRect(50, 6, 50, 12, T.WALL);
+  fillRect(56, 6, 56, 12, T.WALL);
+}
+function genTown() {
+  for (let x = 60; x <= 82; x++) for (let y = 2; y <= 16; y++) {
+    if (getTile(x, y) === undefined) setTile(x, y, hash2(x, y, 13) < 0.07 ? T.TREE : T.GRASS);
+  }
+  fillRect(62, 7, 80, 11, T.ROAD);
+  fillRect(64, 4, 68, 6, T.FLOOR);
+  fillRect(74, 4, 78, 6, T.FLOOR);
+  setTile(64, 4, T.WALL); setTile(68, 4, T.WALL); setTile(64, 6, T.WALL); setTile(68, 6, T.WALL);
+  setTile(74, 4, T.WALL); setTile(78, 4, T.WALL); setTile(74, 6, T.WALL); setTile(78, 6, T.WALL);
+}
+function genMountain() {
+  for (let x = -16; x <= 30; x++) for (let y = -24; y <= -8; y++) {
+    const d = Math.abs(y + 16);
+    setTile(x, y, d < 5 ? T.WALL : T.GRASS);
+  }
+  for (let x = -10; x <= 20; x++) { setTile(x, -14, T.ROAD); setTile(x, -13, T.ROAD); }
+}
+function genToll() {
+  for (let x = 84; x <= 92; x++) {
+    setTile(x, 9, T.HIGHWAY);
+    if (x === 88) { setTile(x, 8, T.WALL); setTile(x, 10, T.WALL); }
+  }
+  setTile(88, 7, T.LAMP); setTile(88, 11, T.LAMP);
+}
+function genForest() {
+  for (let x = 92; x <= 140; x++) for (let y = 0; y <= 20; y++) {
+    const r = hash2(x, y, 17);
+    setTile(x, y, r < 0.35 ? T.TREE : (r < 0.45 ? T.BUSH : T.GRASS));
+  }
+  for (let x = 92; x <= 140; x++) { setTile(x, 9, T.HIGHWAY); setTile(x, 10, T.HIGHWAY); }
+}
+
+const REGIONS = {
+  station_area: { gen: genStationArea },
+  tower: { gen: genTower },
+  village: { gen: genVillage },
+  tunnel: { gen: genTunnel },
+  service: { gen: genService },
+  town: { gen: genTown },
+  mountain: { gen: genMountain },
+  toll: { gen: genToll },
+  forest: { gen: genForest }
+};
+
+/* =====================================================
+   实体（人物）：像素小人，可绑定载具
+===================================================== */
+export class Entity {
+  constructor(id, cfg, x, y) {
+    this.id = id;
+    this.cfg = cfg;
+    this.frames = getCharFrames(cfg);
+    this.x = x; this.y = y;           // 世界像素坐标（脚底）
     this.dir = 'down';
-    this.moving = false;
-    this.animT = 0;
-    this.active = false;
-    this.roofAlpha = 1;
-    this.speed = 170;
-    this.scale = 2.2;
-    this.taxi = null;
-    this._move = null;           // 自动移动状态
-    this._moveTimer = null;
-  }
-
-  /* ---- 加载场景（字符画 + 角色站位） ---- */
-  loadScene(rows, meta, cast) {
-    this.container.removeChildren();
-    this.player = null;
-    this.textures = {};
-    this.npcs = new Map();
-    this._meta = meta || {};
-    this.map = buildMap(rows, meta || {});
-    const s = this.scale;
-
-    this.ground = new Sprite(this.map.ground);
-    this.object = new Sprite(this.map.object);
-    this.roof = new Sprite(this.map.roof);
-    this.roof.alpha = 1;
-    [this.ground, this.object, this.roof].forEach(sp => { sp.scale.set(s); });
-    this.container.addChild(this.ground);
-
-    if (this._meta.taxi) {
-      this.taxi = new Sprite(Texture.from(drawTaxiSprite()));
-      this.taxi.scale.set(s * 1.1);
-      this.taxi.position.set(this._meta.taxi.x * TILE * s, this._meta.taxi.y * TILE * s);
-      this.container.addChild(this.taxi);
-    }
-    this.container.addChild(this.object, this.roof);
-
-    /* 角色：主角 + NPC */
-    (cast || []).forEach(ch => {
-      const cfg = CHARACTERS[ch.id];
-      if (!cfg) return;
-      const tex = makeCharTextures(cfg);
-      const dk = dirKey(ch.dir);
-      const spr = new Sprite(tex[dk][0]);
-      spr.anchor.set(0.5, 0.82);
-      spr.scale.set(s);
-      spr.position.set((ch.x + 0.5) * TILE * s, (ch.y + 1) * TILE * s);
-      spr.scale.x = (ch.dir === 'left' ? -1 : 1) * s;
-      this.container.addChild(spr);
-      const obj = { id: ch.id, sprite: spr, tex, x: (ch.x + 0.5) * TILE, y: (ch.y + 1) * TILE, dir: ch.dir, animT: 0 };
-      if (ch.id === 'linYi') {
-        this.player = obj;
-        this.textures = tex;
-        this.px = obj.x; this.py = obj.y;
-        this.dir = ch.dir || 'down';
-      } else {
-        this.npcs.set(ch.id, obj);
-      }
-    });
+    this.onVehicle = null;            // 绑定载具
+    this.seatOffset = { x: 0, y: 0 };
+    this.frame = 0;
     this.animT = 0;
     this.moving = false;
-    this.roofAlpha = 1;
-    this._move = null;
-    this.active = true;
+    this.walkPath = null;             // {pts, i, t, stepDur}
+    this.walkTimer = null;
+    this.alpha = 1;
+    this.rot = 0;
   }
-
-  /* ---- 角色像素世界坐标（气泡定位，含火车乘客） ---- */
-  getCharPos(id) {
-    if (this.train && this.train.passengers.has(id)) {
-      const spr = this.train.passengers.get(id).sprite;
-      const gp = spr.getGlobalPosition();
-      return { x: gp.x, y: gp.y };
+  bind(vehicle, offX, offY) {
+    this.onVehicle = vehicle;
+    this.seatOffset = { x: offX, y: offY };
+    vehicle.passengers.push(this);
+  }
+  unbind() {
+    if (this.onVehicle) {
+      this.onVehicle.passengers = this.onVehicle.passengers.filter(p => p !== this);
+      this.onVehicle = null;
     }
-    if (id === 'linYi' && this.player) return { x: this.px * this.scale, y: this.py * this.scale };
-    const n = this.npcs.get(id);
-    if (n) return { x: n.x * this.scale, y: n.y * this.scale };
-    return null;
   }
-
-  /* =====================================================
-     火车行驶（俯视，参考轨道移动 demo）
-  ===================================================== */
-  loadTrainScene(rows, meta, path, passengerIds, trainScale) {
-    this.loadScene(rows, meta, []);
-    /* 火车容器 */
-    const tc = new Container();
-    this.container.addChild(tc);
-    const sprite = new Sprite(Texture.from(drawTrainSprite()));
-    sprite.anchor.set(0.5, 0.5);
-    sprite.scale.set(trainScale || 2.4);
-    tc.addChild(sprite);
-
-    /* 乘客：小人站在车顶（比火车小），随火车移动 */
-    const passengers = new Map();
-    const offsets = [-11, -4, 4, 11];   // 车顶横向站位（局部 px）
-    passengerIds.forEach((id, i) => {
-      const cfg = CHARACTERS[id];
-      if (!cfg) return;
-      const tex = makeCharTextures(cfg);
-      const spr = new Sprite(tex.side[0]);
-      spr.anchor.set(0.5, 0.82);
-      spr.scale.set(this.scale * 0.9);
-      spr.x = offsets[i] * (trainScale || 2.4);
-      spr.y = -2;
-      tc.addChild(spr);
-      passengers.set(id, { sprite: spr, tex, dir: 'right' });
-    });
-
-    this.train = {
-      container: tc, sprite, path: path.map(p => ({ x: (p.x + 0.5) * TILE * this.scale, y: (p.y + 1) * TILE * this.scale })),
-      pointIdx: 1, speed: 40, dir: 'right', paused: false, passengers
-    };
-    const p0 = this.train.path[0];
-    tc.position.set(p0.x, p0.y);
-    this._trainMoved = false;
-  }
-
-  /* 每帧推进火车（参考 demo：沿路径点移动 + 朝向旋转） */
-  updateTrain(dtSec) {
-    const tr = this.train;
-    if (!tr || tr.paused) return;
-    const target = tr.path[tr.pointIdx];
-    const dx = target.x - tr.container.x;
-    const dy = target.y - tr.container.y;
-    const dist = Math.hypot(dx, dy);
-    if (dist < tr.speed * dtSec) {
-      tr.container.position.set(target.x, target.y);
-      tr.pointIdx++;
-      if (tr.pointIdx >= tr.path.length) {
-        tr.paused = true;                 // 到站
-        tr.arrived = true;
-      }
-    } else {
-      tr.container.x += (dx / dist) * tr.speed * dtSec;
-      tr.container.y += (dy / dist) * tr.speed * dtSec;
-      if (Math.abs(dx) > Math.abs(dy)) tr.dir = dx > 0 ? 'right' : 'left';
-      else tr.dir = dy > 0 ? 'down' : 'up';
+  /* 世界位置（含载具） */
+  getPos() {
+    if (this.onVehicle) {
+      return { x: this.onVehicle.x + this.onVehicle.w / 2 + this.seatOffset.x, y: this.onVehicle.y + this.onVehicle.h / 2 + this.seatOffset.y };
     }
-    /* 车体朝向：横向 0°，纵向 90° */
-    tr.container.rotation = (tr.dir === 'up' || tr.dir === 'down') ? Math.PI / 2 : 0;
-    this._trainMoved = true;
+    return { x: this.x, y: this.y };
   }
-
-  pauseTrain(on) { if (this.train) this.train.paused = !!on; }
-  trainArrived() { return !!(this.train && this.train.arrived); }
-  getTrainPos() {
-    if (!this.train) return null;
-    const gp = this.train.container.getGlobalPosition();
-    return { x: gp.x, y: gp.y };
-  }
-
-  /* 屏幕坐标 NPC（战斗用：黑曼巴出现在火车上） */
-  addNpcScreen(id, sx, sy, dir) {
-    const cfg = CHARACTERS[id];
-    if (!cfg) return null;
-    const tex = makeCharTextures(cfg);
-    const spr = new Sprite(tex[dirKey(dir)][0]);
-    spr.anchor.set(0.5, 0.82);
-    spr.scale.set(this.scale);
-    spr.position.set(sx, sy);
-    this.container.addChild(spr);
-    const obj = { id, sprite: spr, tex, x: sx / this.scale, y: sy / this.scale, dir: dir || 'down', animT: 0 };
-    this.npcs.set(id, obj);
-    return obj;
-  }
-
-  /* =====================================================
-     自动寻路移动（BFS）
-  ===================================================== */
+  /* BFS 寻路（稀疏地图） */
   findPath(sx, sy, tx, ty) {
-    const w = this.map.w, h = this.map.h;
-    const walk = this.map.walk;
-    if (tx < 0 || ty < 0 || tx >= w || ty >= h || !walk[ty][tx]) return null;
+    if (!isWalkable(getTile(tx, ty))) return null;
     const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
     const prev = new Map();
     const q = [[sx, sy]];
@@ -369,227 +225,162 @@ export class PixelWorld {
       if (cx === tx && cy === ty) break;
       for (const [dx, dy] of dirs) {
         const nx = cx + dx, ny = cy + dy;
-        const key = nx + ',' + ny;
-        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
-        if (!walk[ny][nx] || prev.has(key)) continue;
-        prev.set(key, [cx, cy]);
+        const k = nx + ',' + ny;
+        if (!isWalkable(getTile(nx, ny)) || prev.has(k)) continue;
+        prev.set(k, [cx, cy]);
         q.push([nx, ny]);
       }
     }
     if (!prev.has(tx + ',' + ty)) return null;
-    /* 回溯路径 */
     const path = [];
     let cur = [tx, ty];
-    while (cur) {
-      path.push(cur);
-      cur = prev.get(cur[0] + ',' + cur[1]);
-    }
+    while (cur) { path.push(cur); cur = prev.get(cur[0] + ',' + cur[1]); }
     return path.reverse();
   }
-
-  /* 自动移动到 tile 坐标（返回 promise，完成后回调） */
-  autoMoveTo(tx, ty, opts = {}) {
-    const s = this.scale;
-    const fromTx = Math.floor(this.px / TILE);
-    const fromTy = Math.floor(this.py / TILE);
+  async moveTo(tx, ty, speed) {
+    const fromTx = Math.floor(this.x / TILE);
+    const fromTy = Math.floor(this.y / TILE);
     const path = this.findPath(fromTx, fromTy, tx, ty);
-    if (!path) {
-      console.warn('寻路失败:', fromTx, fromTy, '->', tx, ty);
-      if (opts.onArrive) opts.onArrive();
-      return Promise.resolve();
-    }
-    /* 逐格移动：按像素平滑走 */
-    const pts = path.map(([x, y]) => ({ x: (x + 0.5) * TILE * s, y: (y + 1) * TILE * s }));
-    return new Promise(res => {
-      let i = 0;
-      const stepDur = TILE * s / this.speed;   // 每格秒数
-      this._move = {
-        pts, i, t: 0, stepDur,
-        onDone: () => { this._move = null; this.moving = false; this.animT = 0; if (opts.onArrive) opts.onArrive(); res(); }
-      };
-      /* 兜底：真实时间超时强制完成 */
-      this._moveTimer = setTimeout(() => {
-        if (this._move) {
-          const pts = this._move.pts;
-          const last = pts[pts.length - 1];
-          this.px = last.x / this.scale; this.py = last.y / this.scale;
-          const cb = this._move.onDone;
-          this._move = null;
+    if (!path) return;
+    const pts = path.map(([x, y]) => ({ x: (x + 0.5) * TILE, y: (y + 1) * TILE }));
+    await new Promise(res => {
+      this.walkPath = { pts, i: 0, t: 0, stepDur: TILE / (speed || 170), onDone: res };
+      this.walkTimer = setTimeout(() => {
+        if (this.walkPath) {
+          const last = this.walkPath.pts[this.walkPath.pts.length - 1];
+          this.x = last.x; this.y = last.y;
+          const cb = this.walkPath.onDone;
+          this.walkPath = null;
           cb();
         }
-      }, pts.length * stepDur * 1000 + 2500);
+      }, pts.length * (TILE / (speed || 170)) * 1000 + 2000);
     });
   }
-
-  /* ticker 推进自动移动 */
-  updateMove(dtSec) {
-    if (!this.player) return;
-    const mv = this._move;
-    if (!mv) return;
-    mv.t += dtSec;
-    if (mv.t >= mv.stepDur) {
-      mv.t -= mv.stepDur;
-      mv.i++;
-      if (mv.i >= mv.pts.length) {
-        const last = mv.pts[mv.pts.length - 1];
-        this.px = last.x / this.scale;
-        this.py = last.y / this.scale;
-        clearTimeout(this._moveTimer);
-        this._moveTimer = null;
-        const cb = mv.onDone;
-        this._move = null;
+  stepPath(dtSec) {
+    const p = this.walkPath;
+    if (!p) return;
+    p.t += dtSec;
+    if (p.t >= p.stepDur) {
+      p.t -= p.stepDur; p.i++;
+      if (p.i >= p.pts.length) {
+        const last = p.pts[p.pts.length - 1];
+        this.x = last.x; this.y = last.y;
+        clearTimeout(this.walkTimer);
+        this.walkPath = null;
         this.moving = false;
-        this.syncSprite();
-        cb();
+        const cb = p.onDone; if (cb) cb();
         return;
       }
     }
-    /* 当前段插值 */
-    const p0 = mv.pts[Math.min(mv.i, mv.pts.length - 1)];
-    const p1 = mv.pts[Math.min(mv.i + 1, mv.pts.length - 1)];
-    const t = mv.t / mv.stepDur;
-    this.px = (p0.x + (p1.x - p0.x) * t) / this.scale;
-    this.py = (p0.y + (p1.y - p0.y) * t) / this.scale;
+    const p0 = p.pts[Math.min(p.i, p.pts.length - 1)];
+    const p1 = p.pts[Math.min(p.i + 1, p.pts.length - 1)];
+    const t = p.t / p.stepDur;
+    this.x = p0.x + (p1.x - p0.x) * t;
+    this.y = p0.y + (p1.y - p0.y) * t;
     const dx = p1.x - p0.x, dy = p1.y - p0.y;
     if (Math.abs(dx) > Math.abs(dy)) this.dir = dx < 0 ? 'left' : 'right';
     else this.dir = dy < 0 ? 'up' : 'down';
     this.moving = true;
     this.animT += dtSec;
-    this.syncSprite();
   }
-
-  /* ---- 每帧 ---- */
-  update(dtSec) {
-    if (!this.active) return;
-    this.updateMove(dtSec);
-    this.updateTrain(dtSec);
-    /* NPC 待机微动（呼吸） */
-    this.npcs.forEach(n => { n.animT += dtSec; });
-    this.updateRoof();
+  /* 帧选择 */
+  frameIdx() {
+    const key = this.dir === 'left' || this.dir === 'right' ? 'side' : this.dir;
+    return this.moving ? (Math.floor(this.animT * 8) % 4) : 0;
   }
-
-  /* ---- 角色帧同步 ---- */
-  syncSprite() {
-    if (!this.player) return;
-    const key = dirKey(this.dir);
-    const frames = this.textures[key];
-    if (!frames) return;
-    const frame = this.moving ? (Math.floor(this.animT * 7) % 4) : 0;
-    this.player.sprite.texture = frames[frame];
-    this.player.sprite.scale.x = (this.dir === 'left' ? -1 : 1) * this.scale;
-    this.player.sprite.position.set(this.px * this.scale, this.py * this.scale);
+  getFrame() {
+    const key = this.dir === 'left' || this.dir === 'right' ? 'side' : this.dir;
+    return this.frames[key][this.frameIdx()];
   }
-
-  /* ---- 屋顶掀开 ---- */
-  updateRoof() {
-    const s = this.scale;
-    const tx = Math.floor(this.px / TILE);
-    const ty = Math.floor(this.py / TILE);
-    const roofs = this.roofAreas();
-    const inside = roofs.some(r => tx >= r.x && tx <= r.x + r.w - 1 && ty >= r.y && ty <= r.y + r.h - 1);
-    const target = inside ? 0.10 : 1;
-    this.roofAlpha += (target - this.roofAlpha) * 0.15;
-    this.roof.alpha = this.roofAlpha;
+  /* 绘制（世界坐标 → 屏幕） */
+  draw(ctx, cam) {
+    const p = this.getPos();
+    const sx = p.x - cam.x, sy = p.y - cam.y;
+    const f = this.getFrame();
+    const flip = this.dir === 'left' ? -1 : 1;
+    ctx.save();
+    ctx.globalAlpha = this.alpha;
+    ctx.translate(sx, sy);
+    if (this.rot) ctx.rotate(this.rot);
+    ctx.scale(flip * 1.8, 1.8);
+    ctx.drawImage(f, -8, -20);
+    ctx.restore();
   }
-
-  roofAreas() {
-    const meta = this._meta || {};
-    const areas = [];
-    (meta.houses || []).forEach(hh => areas.push({ x: hh.x - 1, y: hh.y - 1, w: 5, h: 5 }));
-    if (meta.station) areas.push({ x: meta.station.x - 1, y: meta.station.y - 1, w: 5, h: 4 });
-    if (meta.tower) areas.push({ x: meta.tower.x - 1, y: meta.tower.y - 3, w: 5, h: 7 });
-    return areas;
-  }
-
-  /* ---- 触发 tile 查找（自动移动终点用） ---- */
-  findTrigger(type) {
-    return this.map.triggers.find(t => t.type === type) || null;
-  }
-
-  /* =====================================================
-     战斗辅助：动态加入/移除 NPC、角色位移/抖动/倒地
-  ===================================================== */
-  addNpc(id, x, y, dir) {
-    if (this.npcs.has(id)) return this.npcs.get(id);
-    const cfg = CHARACTERS[id];
-    if (!cfg) return null;
-    const tex = makeCharTextures(cfg);
-    const spr = new Sprite(tex[dirKey(dir)][0]);
-    spr.anchor.set(0.5, 0.82);
-    spr.scale.set(this.scale);
-    const obj = { id, sprite: spr, tex, x: (x + 0.5) * TILE, y: (y + 1) * TILE, dir, animT: 0 };
-    this.syncNpcSprite(obj);
-    this.container.addChild(spr);
-    this.npcs.set(id, obj);
-    return obj;
-  }
-  removeNpc(id) {
-    const n = this.npcs.get(id);
-    if (n) { this.container.removeChild(n.sprite); this.npcs.delete(id); }
-  }
-  syncNpcSprite(n) {
-    const key = dirKey(n.dir);
-    n.sprite.texture = n.tex[key][0];
-    n.sprite.scale.x = (n.dir === 'left' ? -1 : 1) * this.scale;
-    n.sprite.position.set(n.x * this.scale, n.y * this.scale);
-  }
-  /* 角色对象（含火车乘客） */
-  getCharObj(id) {
-    if (this.train && this.train.passengers.has(id)) return this.train.passengers.get(id);
-    if (id === 'linYi') return this.player;
-    return this.npcs.get(id) || null;
-  }
-  /* 角色屏幕坐标 */
-  charScreenPos(id) {
-    const p = this.getCharPos(id);
-    return p || null;
-  }
-  /* 移动角色到屏幕坐标（tween，用于攻击冲撞；火车乘客自动转局部坐标） */
-  async moveCharTo(id, sx, sy, dur) {
-    const n = this.getCharObj(id);
-    if (!n) return;
-    let tx = sx, ty = sy;
-    if (this.train && this.train.passengers.has(id)) {
-      const lp = this.train.container.toLocal({ x: sx, y: sy });
-      tx = lp.x; ty = lp.y;
-    }
-    await new Promise(res => {
-      tween(n.sprite.position, { x: tx, y: ty }, dur, { ease: 'easeOut', onDone: res });
-    });
-  }
-  /* 角色抖动 */
-  shakeChar(id, amp = 9) {
-    const n = this.getCharObj(id);
-    if (!n) return;
-    const x0 = n.sprite.x;
-    tween(n.sprite, { x: x0 - amp }, 55, { ease: 'easeOut', onDone: () =>
-      tween(n.sprite, { x: x0 + amp * 0.7 }, 55, { onDone: () =>
-        tween(n.sprite, { x: x0 - amp * 0.4 }, 55, { onDone: () =>
-          tween(n.sprite, { x: x0 }, 90) }) }) });
-  }
-  /* 角色倒地（旋转+淡出） */
-  fallChar(id, opts = {}) {
-    const n = this.getCharObj(id);
-    if (!n) return;
-    tween(n.sprite, { rotation: 1.35, alpha: 0.55 }, 600, { ease: 'easeOutBack' });
-    if (opts.onDone) setTimeout(opts.onDone, 650);
-  }
-  reviveChar(id) {
-    const n = this.getCharObj(id);
-    if (!n) return;
-    tween(n.sprite, { rotation: 0, alpha: 1 }, 450, { ease: 'easeOutBack' });
-  }
-
-  hide() {
-    this.active = false;
-    this._move = null;
-    clearTimeout(this._moveTimer);
-    this.container.removeChildren();
-    this.player = null;
-    this.npcs.clear();
-    this.train = null;
+  drawAt(ctx, sx, sy) {
+    const f = this.getFrame();
+    ctx.save();
+    ctx.globalAlpha = this.alpha;
+    ctx.drawImage(f, sx - 8 * 1.8, sy - 20 * 1.8, 16 * 1.8, 24 * 1.8);
+    ctx.restore();
   }
 }
 
-const MAPS = { village: VILLAGE_ROWS, songshan: SONGSHAN_ROWS };
-export { MAPS };
+/* =====================================================
+   载具（火车 / 小汽车）
+===================================================== */
+export class Vehicle {
+  constructor(kind, img) {
+    this.kind = kind;
+    this.img = img;
+    this.x = 0; this.y = 0;           // 世界像素坐标（左上角，与 demo 一致）
+    this.w = kind === 'train' ? TILE * 2.2 : TILE * 1.6;
+    this.h = kind === 'train' ? TILE * 0.9 : TILE * 0.75;
+    this.speed = 0;
+    this.path = [];                   // 路径点 {x, y}（左上角坐标）
+    this.pointIdx = 1;
+    this.dir = 'right';
+    this.paused = false;
+    this.arrived = false;
+    this.passengers = [];
+    this.rot = 0;
+  }
+  center() { return { x: this.x + this.w / 2, y: this.y + this.h / 2 }; }
+  update(dtSec) {
+    const target = this.path[this.pointIdx];
+    if (!target || this.paused) return;
+    const dx = target.x - this.x, dy = target.y - this.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < this.speed * dtSec) {
+      this.x = target.x; this.y = target.y;
+      this.pointIdx++;
+      if (this.pointIdx >= this.path.length) { this.paused = true; this.arrived = true; }
+    } else {
+      this.x += (dx / dist) * this.speed * dtSec;
+      this.y += (dy / dist) * this.speed * dtSec;
+      if (Math.abs(dx) > Math.abs(dy)) this.dir = dx > 0 ? 'right' : 'left';
+      else this.dir = dy > 0 ? 'down' : 'up';
+    }
+    this.rot = (this.dir === 'up' || this.dir === 'down') ? Math.PI / 2 : 0;
+  }
+  draw(ctx, cam) {
+    const sx = this.x - cam.x, sy = this.y - cam.y;
+    ctx.save();
+    ctx.translate(sx + this.w / 2, sy + this.h / 2);
+    if (this.rot) ctx.rotate(this.rot);
+    ctx.drawImage(this.img, -this.w / 2, -this.h / 2, this.w, this.h);
+    ctx.restore();
+  }
+}
+
+/* =====================================================
+   镜头（固定视口跟随）
+===================================================== */
+export class Camera {
+  constructor(viewW, viewH) {
+    this.viewW = viewW;
+    this.viewH = viewH;
+    this.x = 0; this.y = 0;
+    this.target = null;
+  }
+  follow(target) { this.target = target; }
+  update(dtSec) {
+    if (!this.target) return;
+    const tx = this.target.x - this.viewW / 2;
+    const ty = this.target.y - this.viewH / 2;
+    const k = Math.min(1, dtSec * 4);
+    this.x += (tx - this.x) * k;
+    this.y += (ty - this.y) * k;
+  }
+}
+
+export { REGIONS };

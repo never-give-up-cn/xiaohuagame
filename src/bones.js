@@ -292,6 +292,12 @@ export class Stage {
     this.slots.forEach(b => { if (b) b.setState('idle'); });
   }
 
+  /* 按角色 id 查找在场骨骼（气泡定位用） */
+  getBone(id) {
+    const b = this.slots.find(x => x && x.id === id);
+    return b || null;
+  }
+
   clear() {
     this.slots.forEach((b, i) => { if (b) { this.container.removeChild(b.root); this.slots[i] = null; } });
   }

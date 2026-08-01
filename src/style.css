@@ -108,27 +108,6 @@ main canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #battleLog .bt-action{color:var(--gold);font-style:italic;font-size:13.5px}
 #battleLog .bt-sys{color:var(--green);font-size:13px;text-align:center}
 
-/* ================= 对话条（RPG 风格） ================= */
-#dialogBar{flex:none;margin:0 16px 10px;padding:13px 18px;min-height:92px;
-  background:linear-gradient(180deg,rgba(22,30,52,.96),rgba(12,18,34,.97));
-  border:1px solid rgba(240,199,94,.32);border-radius:14px;
-  display:flex;gap:14px;align-items:center;
-  box-shadow:0 8px 30px rgba(0,0,0,.55);z-index:6;position:relative}
-#dAvatar{flex:none;width:54px;height:54px;border-radius:50%;
-  display:flex;align-items:center;justify-content:center;font-size:23px;font-weight:900;color:#0c1220;
-  box-shadow:0 0 0 2px rgba(255,255,255,.15);transition:all .3s}
-#dBody{flex:1;min-width:0}
-#dName{display:flex;align-items:baseline;gap:8px;font-size:14px;font-weight:800;margin-bottom:3px}
-#dName .role{font-size:11px;color:var(--sub);font-weight:400}
-#dText{font-size:15.5px;line-height:1.7;min-height:26px;word-break:break-word}
-#dText .caret{display:inline-block;width:8px;height:17px;background:var(--gold);vertical-align:-2px;
-  margin-left:2px;animation:blink .8s steps(1) infinite;border-radius:1px}
-@keyframes blink{50%{opacity:0}}
-#dialogBar.tht{border-color:rgba(201,167,255,.4)}
-#dialogBar.tht #dAvatar{background:rgba(201,167,255,.16);color:var(--purple);font-size:19px}
-#dialogBar.tht #dText{color:#d9c6ff;font-style:italic}
-#dialogBar.hide{display:none}
-
 /* ================= 底部控制 ================= */
 footer{flex:none;padding:0 16px 14px;display:flex;justify-content:center}
 #footerBar{display:flex;align-items:center;gap:12px}
@@ -218,9 +197,6 @@ footer{flex:none;padding:0 16px 14px;display:flex;justify-content:center}
 #previewBox b{color:var(--gold);font-weight:700}
 
 @media(max-width:640px){
-  #dialogBar{padding:10px 12px;min-height:80px;margin:0 10px 8px}
-  #dText{font-size:14px}
-  #dAvatar{width:46px;height:46px;font-size:19px}
   #titleScreen .t1{font-size:28px;letter-spacing:6px}
   #nextBtn{min-width:150px;padding:11px 22px;font-size:14px}
   #autoBtn{padding:9px 14px;font-size:12px}

@@ -8,20 +8,6 @@ export const history = [];
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-/* ---- 打字机 ---- */
-export function typeInto(el, text, speed) {
-  return new Promise(resolve => {
-    let i = 0;
-    const sp = text.length > 60 ? Math.max(8, speed - 10) : speed;
-    const timer = setInterval(() => {
-      i++;
-      el.textContent = text.slice(0, i);
-      if (i >= text.length) { clearInterval(timer); resolve(); }
-    }, sp);
-    el._typeTimer = timer;
-  });
-}
-
 /* ---- 按钮与进度 ---- */
 export function setNextBtn(label, show) {
   const b = $('nextBtn');
@@ -54,31 +40,6 @@ export function addChip(id) {
 export function renderAllChips() {
   $('charBar').innerHTML = '';
   entered.forEach(id => addChip(id));
-}
-
-/* ---- 对话条 ---- */
-export function showDialogBar(type, who, text) {
-  const bar = $('dialogBar');
-  bar.classList.remove('hide', 'tht');
-  if (type === 'tht') bar.classList.add('tht');
-  const c = CHARACTERS[who];
-  if (type === 'tht') {
-    $('dAvatar').textContent = '💭';
-    $('dAvatar').style.background = 'rgba(201,167,255,.16)';
-    $('dName').innerHTML = `<span style="color:${c.color}">${c.name}</span><span class="role">心理活动</span>`;
-  } else {
-    $('dAvatar').textContent = c.char;
-    $('dAvatar').style.background = c.color;
-    $('dName').innerHTML = `<span style="color:${c.color}">${c.name}</span><span class="role">${c.role}</span>`;
-  }
-  $('dText').innerHTML = '<span class="txt"></span><span class="caret"></span>';
-  return $('dText').querySelector('.txt');
-}
-export function hideDialogBar() { $('dialogBar').classList.add('hide'); }
-export function finishDialogType() {
-  const bar = $('dialogBar');
-  bar.querySelector('.caret')?.remove();
-  bar.classList.add('done');
 }
 
 /* ---- 场景暗化 / 动作条 / 特效 ---- */
